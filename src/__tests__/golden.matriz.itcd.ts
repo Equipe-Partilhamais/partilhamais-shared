@@ -59,7 +59,7 @@ const CORTES_EM_REAIS: { [uf: string]: number[] } = {
 // Cortes que a estratégia enquadra na unidade fiscal da UF (UFIRCE, UPF, UFIR-RJ, UFEMG).
 // Viram reais pelo valor do índice — por isso o corte em R$ muda quando o índice muda.
 const CORTES_EM_UNIDADES: { [uf: string]: number[] } = {
-    CE: [2500, 5000, 10000],
+    CE: [7000, 10000, 20000, 25000, 40000, 150000, 250000], // isenção + união dos cortes de causa mortis e de doação
     MT: [1500, 4000, 8000, 16000],
     MG: [90000], // limite do desconto de 50% da doação (art. 23-A)
     RJ: [70000, 100000, 200000, 300000, 400000],

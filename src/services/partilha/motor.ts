@@ -22,13 +22,13 @@ import {
 import { isAssetAbroad, ITCD_COMPETENCE_RULES, resolveAssetItcdCompetence } from './competencia';
 import { isAssetIncludedInOfficialPartition, montarConjugeDaEntrada } from './entrada';
 import { arredondarResultadoItcd, calcularItcdDaUf } from './itcdPorBeneficiario';
-import { baseSoPeloCtn, getPerfilItcdUf, situacaoDaVigencia, SituacaoTabelaItcd } from '../itcdStrategies/perfilUf';
+import { baseSoPeloCtn, getPerfilItcdUf, situacaoDaVigencia, SituacaoTabelaItcd, tabelaForaDaVigencia } from '../itcdStrategies/perfilUf';
 import {
     avisoAbatimentoControvertido,
     avisoDividasNaoAbatidas,
     avisoItcdSemBeneficiarios,
     avisoSucessorSemUf,
-    avisoTabelaForaDaVigencia,
+    avisoForaDaVigencia,
     avisoTabelaPorSituacao,
     avisoVigenciaSemData,
     classifyItcdWarning,
@@ -79,7 +79,8 @@ const PELO_SUCESSOR = '*SUCESSOR' as UF;
 /** Versão do motor: grave junto de todo cálculo persistido (snapshot da rota de cálculo). */
 // .2: revisão de integração — ordem canônica (o centavo pode mudar de dono), cônjuge montado do
 // falecido, visão, montes e testamento no resultado. Snapshot de versão anterior deve ser refeito.
-export const PARTITION_ENGINE_VERSION = 'shared-partilha-2026.11.19.2';
+// 2026.12.23.1: tabela do CE pela Lei nº 15.812/2015 e fato gerador posterior à revogação da lei.
+export const PARTITION_ENGINE_VERSION = 'shared-partilha-2026.12.23.1';
 
 const DEFAULT_SETTINGS: PartitionSettingsInput = {
     applyInventoryDiscount: false,
@@ -1196,8 +1197,9 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
                 fiscalUnitUsed: itcd.fiscalUnitUsed,
                 competenceRules,
                 competenciaIndeterminada: indeterminados.length > 0 || sucessoresIndeterminados.length > 0,
-                calculoIndeterminado: itcd.vigencia === 'ANTERIOR',
+                calculoIndeterminado: tabelaForaDaVigencia(itcd.vigencia),
                 vigenciaDesde: itcd.vigenciaDesde,
+                ...(itcd.vigencia === 'POSTERIOR' ? { tabelaRevogadaEm: perfil.revogadaEm } : {}),
                 baseDeCalculo: itcd.baseDeCalculo,
                 fundamentoBaseDeCalculo: itcd.fundamentoBaseDeCalculo,
                 situacaoTabela: perfil.situacaoTabela,
@@ -1386,7 +1388,7 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
     const vigenciaDaDoacao = (state: UF) => calculateItcdForState(state, 0, itcdSettings, deathDate, 'DOACAO');
     const ufsForaDaVigencia = Array.from(new Set([
         ...itcdBreakdown.filter(i => i.calculoIndeterminado).map(i => i.state),
-        ...donationBreakdown.map(e => e.donorState).filter(state => vigenciaDaDoacao(state).vigencia === 'ANTERIOR'),
+        ...donationBreakdown.map(e => e.donorState).filter(state => tabelaForaDaVigencia(vigenciaDaDoacao(state).vigencia)),
     ])).sort();
     ufsForaDaVigencia.forEach(state => {
         const perfil = getPerfilItcdUf(state);
@@ -1394,8 +1396,8 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
             codigo: 'TABELA_FORA_DA_VIGENCIA',
             categoria: 'TABELA_NAO_HOMOLOGADA',
             gravidade: 'EXIGE_CONFIRMACAO',
-            mensagem: avisoTabelaForaDaVigencia(state, perfil.vigenciaDesde!, deathDate!, perfil.fonteVigencia),
-            fundamento: perfil.fonteVigencia,
+            mensagem: avisoForaDaVigencia(state, perfil, deathDate!),
+            fundamento: situacaoDaVigencia(state, deathDate) === 'POSTERIOR' ? perfil.fonteRevogacao : perfil.fonteVigencia,
             ufs: [state],
         });
     });

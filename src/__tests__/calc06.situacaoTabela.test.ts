@@ -20,7 +20,7 @@ describe('CALC-06 — situação de cada tabela, derivada do que o repositório 
         // Comentário de divergência no arquivo da UF, mensagem do commit 0499321 ou auditoria (RN).
         ['DIVERGENCIA_CONHECIDA', ['AC', 'PA', 'RN', 'SE', 'TO']],
         // Arquivo da UF registra norma, artigo, data e endereço da consulta.
-        ['PESQUISADA', ['AL', 'BA', 'GO', 'PB', 'RS']],
+        ['PESQUISADA', ['AL', 'BA', 'CE', 'GO', 'PB', 'RS']],
         // Faixas declaradas estimadas ou sem norma citada.
         ['FAIXAS_ESTIMADAS', ['AM', 'AP', 'DF', 'RO']],
     ])('%s: %j', (situacao, ufs) => {
@@ -28,9 +28,9 @@ describe('CALC-06 — situação de cada tabela, derivada do que o repositório 
         expect(obtidas).toEqual(ufs);
     });
 
-    it('as demais 13 UFs são de REFERÊNCIA, e toda situação diz de onde saiu', () => {
+    it('as demais 12 UFs são de REFERÊNCIA, e toda situação diz de onde saiu', () => {
         const referencia = (Object.keys(PERFIL_ITCD_UF) as UF[]).filter(uf => PERFIL_ITCD_UF[uf].situacaoTabela === 'REFERENCIA');
-        expect(referencia).toHaveLength(13);
+        expect(referencia).toHaveLength(12);
         Object.values(PERFIL_ITCD_UF).forEach(p => expect(p.fonteSituacao.length).toBeGreaterThan(10));
     });
 

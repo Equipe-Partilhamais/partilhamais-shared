@@ -48,6 +48,13 @@ export interface PerfilItcdUf {
     vigenciaDesde?: string;
     /** De onde saiu a data acima, e se é data de efeitos ou só da publicação da lei. */
     fonteVigencia?: string;
+    /**
+     * Data da lei que revogou a redação codificada (AAAA-MM-DD). Fato gerador nesta data ou depois:
+     * a tabela nova não está aqui — o cálculo sai indeterminado, como na vigência anterior.
+     */
+    revogadaEm?: string;
+    /** Qual lei revogou e de onde saiu a informação. */
+    fonteRevogacao?: string;
 }
 export declare const CTN_35 = "CTN, art. 35, par\u00E1grafo \u00FAnico (um fato gerador por herdeiro ou legat\u00E1rio)";
 export declare const PERFIL_ITCD_UF: Record<UF, PerfilItcdUf>;
@@ -61,9 +68,12 @@ export declare const getPerfilItcdUf: (uf: string) => PerfilItcdUf;
 export declare const baseSoPeloCtn: (uf: string) => boolean;
 /**
  * Situação da vigência registrada da tabela em relação à data do fato gerador:
- * VIGENTE, ANTERIOR (fato gerador antes do início — tabela não se aplica), SEM_DATA (há início
+ * VIGENTE, ANTERIOR (fato gerador antes do início — tabela não se aplica), POSTERIOR (fato gerador
+ * quando a lei codificada já estava revogada — tabela não se aplica), SEM_DATA (há início
  * registrado mas a data não foi informada) ou SEM_REGISTRO (nada registrado para conferir).
  */
-export declare const situacaoDaVigencia: (uf: string, dataFatoGerador?: string) => "VIGENTE" | "ANTERIOR" | "SEM_DATA" | "SEM_REGISTRO";
+export declare const situacaoDaVigencia: (uf: string, dataFatoGerador?: string) => "VIGENTE" | "ANTERIOR" | "POSTERIOR" | "SEM_DATA" | "SEM_REGISTRO";
+/** A tabela codificada não se aplica à data: o valor é só referência e o cálculo é indeterminado. */
+export declare const tabelaForaDaVigencia: (vigencia?: string) => boolean;
 /** A minuta precisa de confirmação explícita do advogado para esta UF? (CALC-06) */
 export declare const exigeConfirmacaoNaMinuta: (uf: string) => boolean;

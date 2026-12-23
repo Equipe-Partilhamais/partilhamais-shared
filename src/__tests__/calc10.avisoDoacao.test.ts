@@ -5,12 +5,12 @@ import { PERFIL_ITCD_UF } from '../services/itcdStrategies/perfilUf';
 import { UF } from '../types';
 
 // CALC-10 (Baixa): na doação, todas as 27 UFs diziam "valor calculado com a regra de causa
-// mortis" — inclusive as que TÊM tabela própria de doação (AL, BA, MG, PB, RS), onde a frase é
+// mortis" — inclusive as que TÊM tabela própria de doação (AL, BA, CE, MG, PB, RS), onde a frase é
 // falsa. O aviso só cabe quando a UF não tem tabela de doação registrada.
 
 const doacao = (uf: UF) => calculateItcdForState(uf, 1_000_000, { applyInventoryDiscount: false }, '2026-01-01', 'DOACAO');
 const TODAS = Object.keys(PERFIL_ITCD_UF) as UF[];
-const COM_TABELA_PROPRIA: UF[] = ['AL', 'BA', 'MG', 'PB', 'RS'];
+const COM_TABELA_PROPRIA: UF[] = ['AL', 'BA', 'CE', 'MG', 'PB', 'RS'];
 
 describe('CALC-10 — aviso de "regra de causa mortis" só onde não há tabela de doação', () => {
     it('as UFs com tabela própria de doação são as que ramificam por tipo de fato gerador', () => {

@@ -26,7 +26,8 @@ const PELO_SUCESSOR = '*SUCESSOR';
 /** Versão do motor: grave junto de todo cálculo persistido (snapshot da rota de cálculo). */
 // .2: revisão de integração — ordem canônica (o centavo pode mudar de dono), cônjuge montado do
 // falecido, visão, montes e testamento no resultado. Snapshot de versão anterior deve ser refeito.
-exports.PARTITION_ENGINE_VERSION = 'shared-partilha-2026.11.19.2';
+// 2026.12.23.1: tabela do CE pela Lei nº 15.812/2015 e fato gerador posterior à revogação da lei.
+exports.PARTITION_ENGINE_VERSION = 'shared-partilha-2026.12.23.1';
 const DEFAULT_SETTINGS = {
     applyInventoryDiscount: false,
     selectedState: 'MG',
@@ -1025,8 +1026,9 @@ function calcular(data, semPassivo) {
             fiscalUnitUsed: itcd.fiscalUnitUsed,
             competenceRules,
             competenciaIndeterminada: indeterminados.length > 0 || sucessoresIndeterminados.length > 0,
-            calculoIndeterminado: itcd.vigencia === 'ANTERIOR',
+            calculoIndeterminado: (0, perfilUf_1.tabelaForaDaVigencia)(itcd.vigencia),
             vigenciaDesde: itcd.vigenciaDesde,
+            ...(itcd.vigencia === 'POSTERIOR' ? { tabelaRevogadaEm: perfil.revogadaEm } : {}),
             baseDeCalculo: itcd.baseDeCalculo,
             fundamentoBaseDeCalculo: itcd.fundamentoBaseDeCalculo,
             situacaoTabela: perfil.situacaoTabela,
@@ -1202,7 +1204,7 @@ function calcular(data, semPassivo) {
     const vigenciaDaDoacao = (state) => (0, itcdStrategies_1.calculateItcdForState)(state, 0, itcdSettings, deathDate, 'DOACAO');
     const ufsForaDaVigencia = Array.from(new Set([
         ...itcdBreakdown.filter(i => i.calculoIndeterminado).map(i => i.state),
-        ...donationBreakdown.map(e => e.donorState).filter(state => vigenciaDaDoacao(state).vigencia === 'ANTERIOR'),
+        ...donationBreakdown.map(e => e.donorState).filter(state => (0, perfilUf_1.tabelaForaDaVigencia)(vigenciaDaDoacao(state).vigencia)),
     ])).sort();
     ufsForaDaVigencia.forEach(state => {
         const perfil = (0, perfilUf_1.getPerfilItcdUf)(state);
@@ -1210,8 +1212,8 @@ function calcular(data, semPassivo) {
             codigo: 'TABELA_FORA_DA_VIGENCIA',
             categoria: 'TABELA_NAO_HOMOLOGADA',
             gravidade: 'EXIGE_CONFIRMACAO',
-            mensagem: (0, warnings_1.avisoTabelaForaDaVigencia)(state, perfil.vigenciaDesde, deathDate, perfil.fonteVigencia),
-            fundamento: perfil.fonteVigencia,
+            mensagem: (0, warnings_1.avisoForaDaVigencia)(state, perfil, deathDate),
+            fundamento: (0, perfilUf_1.situacaoDaVigencia)(state, deathDate) === 'POSTERIOR' ? perfil.fonteRevogacao : perfil.fonteVigencia,
             ufs: [state],
         });
     });

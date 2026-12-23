@@ -268,6 +268,8 @@ export interface PartitionItcdStateBreakdown {
     calculoIndeterminado: boolean;
     /** Início de vigência registrado da tabela codificada, quando há registro. */
     vigenciaDesde?: string;
+    /** Só quando a lei codificada já estava revogada na data do fato gerador: a data da revogação. */
+    tabelaRevogadaEm?: string;
     /** CALC-01: sobre que base a alíquota incidiu, e por quê. */
     baseDeCalculo: BaseDeCalculoItcd;
     fundamentoBaseDeCalculo: string;
