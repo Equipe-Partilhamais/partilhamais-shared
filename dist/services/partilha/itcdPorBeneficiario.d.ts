@@ -44,7 +44,7 @@ export interface ItcdUfCalculado {
     /** Havia base na UF e nenhum beneficiário para ratear: imposto 0 com aviso. */
     semBeneficiarios: boolean;
     /** Revisão (c): vigência registrada da tabela frente à data do fato gerador. */
-    vigencia?: 'VIGENTE' | 'ANTERIOR' | 'SEM_DATA';
+    vigencia?: 'VIGENTE' | 'ANTERIOR' | 'POSTERIOR' | 'SEM_DATA';
     vigenciaDesde?: string;
 }
 /**

@@ -70,9 +70,10 @@ export interface ItcdResult {
     /**
      * Vigência registrada da tabela frente à data do fato gerador. ANTERIOR: a tabela do código
      * não se aplica nessa data e a anterior não está no repositório — resultado indeterminado.
+     * POSTERIOR: a lei codificada já estava revogada nessa data — também indeterminado.
      * Ausente quando o repositório não registra início de vigência para a UF.
      */
-    vigencia?: 'VIGENTE' | 'ANTERIOR' | 'SEM_DATA';
+    vigencia?: 'VIGENTE' | 'ANTERIOR' | 'POSTERIOR' | 'SEM_DATA';
     vigenciaDesde?: string;
 }
 

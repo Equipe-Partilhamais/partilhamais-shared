@@ -28,15 +28,18 @@ const M_COMPETENCIA_ESTIMADA = 'competência estimada';
 // Compostos pelo motor de partilha (`services/partilha`), ao montar a base de cada UF.
 const M_SEM_BENEFICIARIOS = 'sem beneficiário para ratear a base';
 const M_DIVIDAS_NAO_ABATIDAS = 'as dívidas não são abatidas da base do ITCD';
+const M_ISENCAO_DUAS_LEITURAS = 'a isenção por quinhão tem duas leituras';
 const M_ABATIMENTO_CONTROVERTIDO = 'abatimento de dívidas na base do ITCD não tem regra registrada';
 // Vigência da tabela codificada (revisão): fato gerador anterior ao início registrado, ou sem data.
 const M_TABELA_FORA_DA_VIGENCIA = 'anterior ao início de vigência da tabela codificada';
+const M_TABELA_REVOGADA = 'posterior à revogação da lei da tabela codificada';
 const M_VIGENCIA_SEM_DATA = 'sem a data do fato gerador não há como conferir a vigência da tabela';
 
 const MARCADORES: ReadonlyArray<{ categoria: ItcdWarningCategory; marcador: string }> = [
     { categoria: 'TABELA_NAO_HOMOLOGADA', marcador: M_TABELA },
     { categoria: 'TABELA_NAO_HOMOLOGADA', marcador: M_ALIQUOTA_DOACAO },
     { categoria: 'TABELA_NAO_HOMOLOGADA', marcador: M_TABELA_FORA_DA_VIGENCIA },
+    { categoria: 'TABELA_NAO_HOMOLOGADA', marcador: M_TABELA_REVOGADA },
     { categoria: 'TABELA_NAO_HOMOLOGADA', marcador: M_VIGENCIA_SEM_DATA },
     { categoria: 'INDICE_FISCAL', marcador: M_INDICE_NAO_CONFERIDO },
     { categoria: 'INDICE_FISCAL', marcador: M_INDICE_FORA_DA_VIGENCIA },
@@ -45,6 +48,7 @@ const MARCADORES: ReadonlyArray<{ categoria: ItcdWarningCategory; marcador: stri
     { categoria: 'BASE_CALCULO', marcador: M_SEM_BENEFICIARIOS },
     { categoria: 'BASE_CALCULO', marcador: M_DIVIDAS_NAO_ABATIDAS },
     { categoria: 'BASE_CALCULO', marcador: M_ABATIMENTO_CONTROVERTIDO },
+    { categoria: 'BASE_CALCULO', marcador: M_ISENCAO_DUAS_LEITURAS },
     { categoria: 'PRAZO', marcador: M_PRAZO_EXPIRADO },
     { categoria: 'PRAZO', marcador: M_PRAZO_SEM_DATA },
 ];
@@ -71,6 +75,21 @@ export const avisoTabelaForaDaVigencia = (uf: string, vigenciaDesde: string, dat
     `ITCD de ${uf} INDETERMINADO: o fato gerador (${dataBR(dataFatoGerador)}) é ${M_TABELA_FORA_DA_VIGENCIA} ` +
     `(${dataBR(vigenciaDesde)}${fonte ? ` — ${fonte}` : ''}). A tabela aplicável nessa data não está no PartilhaMais: o valor ` +
     `exibido é o da tabela atual, só como referência, e não vale para este fato gerador.`;
+
+export const avisoTabelaRevogada = (uf: string, revogadaEm: string, dataFatoGerador: string, fonte?: string): string =>
+    `ITCD de ${uf} INDETERMINADO: o fato gerador (${dataBR(dataFatoGerador)}) é ${M_TABELA_REVOGADA} ` +
+    `(${dataBR(revogadaEm)}${fonte ? ` — ${fonte}` : ''}). A lei nova não está no PartilhaMais: o valor exibido é o da tabela ` +
+    `revogada, só como referência, e não vale para este fato gerador.`;
+
+/** Aviso de tabela que não se aplica à data, qualquer que seja o lado (antes do início ou após a revogação). */
+export const avisoForaDaVigencia = (
+    uf: string,
+    perfil: Pick<PerfilItcdUf, 'vigenciaDesde' | 'fonteVigencia' | 'revogadaEm' | 'fonteRevogacao'>,
+    dataFatoGerador: string
+): string =>
+    perfil.revogadaEm && dataFatoGerador.slice(0, 10) >= perfil.revogadaEm
+        ? avisoTabelaRevogada(uf, perfil.revogadaEm, dataFatoGerador, perfil.fonteRevogacao)
+        : avisoTabelaForaDaVigencia(uf, perfil.vigenciaDesde!, dataFatoGerador, perfil.fonteVigencia);
 
 export const avisoVigenciaSemData = (uf: string, vigenciaDesde: string, fonte?: string): string =>
     `A tabela de ITCD de ${uf} codificada vale desde ${dataBR(vigenciaDesde)}${fonte ? ` (${fonte})` : ''}; ` +
@@ -111,6 +130,10 @@ export const avisoAbatimentoControvertido = (uf: string, impostoBaseBruta: numbe
     `Em ${uf} o ${M_ABATIMENTO_CONTROVERTIDO} no PartilhaMais: o cálculo seguiu o tratamento escolhido para cada dívida. ` +
     `Sem abater nenhuma dívida o ITCD seria ${reais(impostoBaseBruta)}; abatendo todas, ${reais(impostoComTodasAbatidas)}. ` +
     `Confirme a regra da SEFAZ/${uf} antes de usar.`;
+
+export const avisoIsencaoComDuasLeituras = (uf: string, limite: string, fundamento: string): string =>
+    `Em ${uf} ${M_ISENCAO_DUAS_LEITURAS}: o cálculo isenta só o quinhão de até ${limite} e aplica as faixas ao valor inteiro dos ` +
+    `maiores. Há quem deduza ${limite} de todo quinhão (${fundamento}), o que reduz o imposto. Confirme na SEFAZ/${uf} antes de usar.`;
 
 const descreveIndice = (valor: number, vigenciaInicio?: string): string =>
     `R$ ${valor.toFixed(2)}${vigenciaInicio ? `, vigência ${vigenciaInicio}` : ''}`;

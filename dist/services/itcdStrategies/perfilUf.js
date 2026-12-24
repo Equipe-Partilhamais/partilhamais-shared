@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.exigeConfirmacaoNaMinuta = exports.situacaoDaVigencia = exports.baseSoPeloCtn = exports.getPerfilItcdUf = exports.PERFIL_ITCD_UF = exports.CTN_35 = void 0;
+exports.exigeConfirmacaoNaMinuta = exports.tabelaForaDaVigencia = exports.situacaoDaVigencia = exports.baseSoPeloCtn = exports.getPerfilItcdUf = exports.PERFIL_ITCD_UF = exports.CTN_35 = void 0;
 // CTN, art. 35, parágrafo único: "Nas transmissões causa mortis, ocorrem tantos fatos
 // geradores distintos quantos sejam os herdeiros ou legatários." Norma geral nacional: vale
 // para as 27 UFs enquanto nenhuma lei estadual registrada aqui disser outra coisa.
@@ -56,8 +56,14 @@ exports.PERFIL_ITCD_UF = {
         fonteVigencia: 'states/BA.ts — Lei nº 14.802/2024, "com efeitos desde 27/03/2025"',
     },
     CE: {
-        ...BASE_QUINHAO, ...SEM_REGRA_DE_DIVIDAS, ...SEM_DOACAO,
-        ...REFERENCIA('states/CE.ts — cita a Lei nº 12.670/1996, sem registro de pesquisa'),
+        baseDeCalculo: 'QUINHAO',
+        fonteBaseDeCalculo: `${exports.CTN_35}; Lei/CE nº 15.812/2015, art. 3º, § 2º; SEFAZ-CE, perguntas frequentes (uma guia por herdeiro, com o quinhão de cada um), conforme states/CE.ts`,
+        ...SEM_REGRA_DE_DIVIDAS, ...DOACAO_PROPRIA,
+        ...PESQUISADA('states/CE.ts — texto conferido em 23/12/2026 no LegisWeb e nas perguntas frequentes da SEFAZ-CE (Lei nº 15.812/2015)'),
+        vigenciaDesde: '2016-01-01',
+        fonteVigencia: 'states/CE.ts — Lei nº 15.812/2015, art. 44',
+        revogadaEm: '2026-12-21',
+        fonteRevogacao: 'Lei nº 20.075, de 21/12/2026, conforme anotação do LegisWeb; texto e início de efeitos não localizados',
     },
     DF: {
         ...BASE_QUINHAO, ...SEM_REGRA_DE_DIVIDAS, ...SEM_DOACAO,
@@ -182,18 +188,25 @@ const baseSoPeloCtn = (uf) => (0, exports.getPerfilItcdUf)(uf).fonteBaseDeCalcul
 exports.baseSoPeloCtn = baseSoPeloCtn;
 /**
  * Situação da vigência registrada da tabela em relação à data do fato gerador:
- * VIGENTE, ANTERIOR (fato gerador antes do início — tabela não se aplica), SEM_DATA (há início
+ * VIGENTE, ANTERIOR (fato gerador antes do início — tabela não se aplica), POSTERIOR (fato gerador
+ * quando a lei codificada já estava revogada — tabela não se aplica), SEM_DATA (há início
  * registrado mas a data não foi informada) ou SEM_REGISTRO (nada registrado para conferir).
  */
 const situacaoDaVigencia = (uf, dataFatoGerador) => {
-    const desde = (0, exports.getPerfilItcdUf)(uf).vigenciaDesde;
+    const { vigenciaDesde: desde, revogadaEm } = (0, exports.getPerfilItcdUf)(uf);
     if (!desde)
         return 'SEM_REGISTRO';
     if (!dataFatoGerador)
         return 'SEM_DATA';
-    return dataFatoGerador.slice(0, 10) < desde ? 'ANTERIOR' : 'VIGENTE';
+    const data = dataFatoGerador.slice(0, 10);
+    if (data < desde)
+        return 'ANTERIOR';
+    return revogadaEm && data >= revogadaEm ? 'POSTERIOR' : 'VIGENTE';
 };
 exports.situacaoDaVigencia = situacaoDaVigencia;
+/** A tabela codificada não se aplica à data: o valor é só referência e o cálculo é indeterminado. */
+const tabelaForaDaVigencia = (vigencia) => vigencia === 'ANTERIOR' || vigencia === 'POSTERIOR';
+exports.tabelaForaDaVigencia = tabelaForaDaVigencia;
 /** A minuta precisa de confirmação explícita do advogado para esta UF? (CALC-06) */
 const exigeConfirmacaoNaMinuta = (uf) => (0, exports.getPerfilItcdUf)(uf).situacaoTabela === 'DIVERGENCIA_CONHECIDA' || (0, exports.getPerfilItcdUf)(uf).situacaoTabela === 'FAIXAS_ESTIMADAS';
 exports.exigeConfirmacaoNaMinuta = exigeConfirmacaoNaMinuta;

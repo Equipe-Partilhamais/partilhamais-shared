@@ -3,6 +3,9 @@ import { PerfilItcdUf } from './perfilUf';
 /** Rótulo curto de cada categoria, para a tela e o documento exportado dizerem o que houve. */
 export declare const ITCD_WARNING_LABELS: Record<ItcdWarningCategory, string>;
 export declare const avisoTabelaForaDaVigencia: (uf: string, vigenciaDesde: string, dataFatoGerador: string, fonte?: string) => string;
+export declare const avisoTabelaRevogada: (uf: string, revogadaEm: string, dataFatoGerador: string, fonte?: string) => string;
+/** Aviso de tabela que não se aplica à data, qualquer que seja o lado (antes do início ou após a revogação). */
+export declare const avisoForaDaVigencia: (uf: string, perfil: Pick<PerfilItcdUf, "vigenciaDesde" | "fonteVigencia" | "revogadaEm" | "fonteRevogacao">, dataFatoGerador: string) => string;
 export declare const avisoVigenciaSemData: (uf: string, vigenciaDesde: string, fonte?: string) => string;
 /**
  * CALC-03: falta o dado que define o Estado competente. A frase carrega os DOIS marcadores de
@@ -18,6 +21,7 @@ export declare const avisoSucessorSemUf: (nome: string, motivo: "SEM_UF" | "NO_E
 export declare const avisoItcdSemBeneficiarios: (uf: string, base: number) => string;
 export declare const avisoDividasNaoAbatidas: (uf: string, fundamento: string) => string;
 export declare const avisoAbatimentoControvertido: (uf: string, impostoBaseBruta: number, impostoComTodasAbatidas: number) => string;
+export declare const avisoIsencaoComDuasLeituras: (uf: string, limite: string, fundamento: string) => string;
 export declare const avisoTabelaNaoHomologada: (uf: string) => string;
 /**
  * CALC-06: a ressalva de tabela não homologada era a MESMA para as 27 UFs — a do RS (pesquisada

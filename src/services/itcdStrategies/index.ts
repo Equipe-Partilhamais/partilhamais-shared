@@ -2,13 +2,13 @@
 import { UF } from '../../types';
 import { ItcdStrategy, ItcdTaxType, ItcdResult, ItcdReliability } from './types';
 import { getHomologacao, getPendencia, isHomologada } from './homologacao';
-import { getPerfilItcdUf, situacaoDaVigencia } from './perfilUf';
+import { getPerfilItcdUf, situacaoDaVigencia, tabelaForaDaVigencia } from './perfilUf';
 import {
     avisoAliquotaDoacaoNaoHomologada,
     avisoDoacaoMesmaTabelaPorLei,
     avisoIndiceForaDaVigencia,
     avisoIndiceNaoConferido,
-    avisoTabelaForaDaVigencia,
+    avisoForaDaVigencia,
     avisoTabelaPorSituacao,
     avisoVigenciaSemData,
     pendenciaPorSituacao,
@@ -148,8 +148,8 @@ const stampReliability = (uf: string, taxType: ItcdTaxType, result: ItcdResult, 
     // Revisão: a vigência registrada da redação codificada é conferida contra a data do fato
     // gerador. Vale com ou sem homologação — tabela conferida fora da vigência continua errada.
     const vigencia = situacaoDaVigencia(uf, deathDate);
-    if (vigencia === 'ANTERIOR') {
-        warningMessage = appendWarning(warningMessage, avisoTabelaForaDaVigencia(uf, perfil.vigenciaDesde!, deathDate!, perfil.fonteVigencia));
+    if (tabelaForaDaVigencia(vigencia)) {
+        warningMessage = appendWarning(warningMessage, avisoForaDaVigencia(uf, perfil, deathDate!));
     } else if (vigencia === 'SEM_DATA') {
         warningMessage = appendWarning(warningMessage, avisoVigenciaSemData(uf, perfil.vigenciaDesde!, perfil.fonteVigencia));
     }

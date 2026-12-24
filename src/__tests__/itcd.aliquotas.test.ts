@@ -14,7 +14,7 @@ const ESPERADO_1M: Record<UF, number> = {
     AM: 40_000,       // enquadramento: acima de 400.000 -> 4%
     AP: 60_000,       // enquadramento: acima de 400.000 -> 6%
     BA: 80_000,       // art. 9º, II, "c": acima de 300.000 -> 8%
-    CE: 80_000,       // 168.067,23 UFIRCE -> 8%
+    CE: 71_558.43,    // art. 17 marginal: (200 + 400 + 1.200 + 10.067,68) UFIRCE x 6,02969
     DF: 40_000,       // marginal: 1.000.000 na primeira faixa (4%)
     ES: 40_000,       // 4% fixo
     GO: 63_500,       // art. 78 marginal: 500 + 7.000 + 24.000 + 32.000

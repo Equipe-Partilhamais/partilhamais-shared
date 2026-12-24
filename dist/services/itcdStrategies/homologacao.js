@@ -64,7 +64,7 @@ exports.ITCD_HOMOLOGACAO = {
     AM: { pendencia: PENDENCIA_TABELA },
     AP: { pendencia: PENDENCIA_TABELA },
     BA: { pendencia: PENDENCIA_TABELA },
-    CE: { normaCitadaNoCodigo: 'Lei nº 12.670/1996', pendencia: PENDENCIA_TABELA },
+    CE: { normaCitadaNoCodigo: 'Lei nº 15.812/2015, arts. 8º, 16 e 17', pendencia: PENDENCIA_TABELA },
     DF: { pendencia: PENDENCIA_TABELA },
     ES: { normaCitadaNoCodigo: 'Lei nº 10.011/2013', pendencia: PENDENCIA_TABELA },
     GO: { normaCitadaNoCodigo: 'Lei nº 11.651/1991 (CTE/GO)', pendencia: PENDENCIA_TABELA },

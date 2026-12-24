@@ -75,13 +75,16 @@ describe('memória de cálculo do ITCD', () => {
     it('CE — a linha de conversão não gera imposto', () => {
         const resultado = calculateItcdForState('CE', 1_000_000, SETTINGS, OBITO, 'CAUSA_MORTIS');
 
-        // 1.000.000 / 6,02969 = 165.846,01 UFIRCE -> acima de 10.000 UFIRCE -> 8%
-        expect(resultado.taxAmount).toBeCloseTo(80_000, 2);
+        // 1.000.000 / 6,02969 = 165.846,0054 UFIRCE, em quatro faixas (Lei/CE nº 15.812/2015, art. 17):
+        // 10.000 x 2% + 10.000 x 4% + 20.000 x 6% + 125.846,0054 x 8% = 11.867,6804 UFIRCE
+        const esperado = 71_558.4336;
+        expect(resultado.taxAmount).toBeCloseTo(esperado, 2);
 
-        const [conversao, faixa] = resultado.calculationMemory!;
+        const [conversao, ...faixas] = resultado.calculationMemory!;
         expect(conversao.tax).toBe(0);
         expect(conversao.valueInUnits).toBeCloseTo(165_846.0054, 2);
-        expect(faixa.tax).toBeCloseTo(80_000, 2);
+        expect(faixas).toHaveLength(4);
+        expect(somaImposto(faixas)).toBeCloseTo(esperado, 2);
     });
 
     it('MG doação — memória fecha com o imposto, com e sem o desconto do art. 23-A', () => {

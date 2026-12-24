@@ -138,8 +138,8 @@ const stampReliability = (uf, taxType, result, deathDate) => {
     // Revisão: a vigência registrada da redação codificada é conferida contra a data do fato
     // gerador. Vale com ou sem homologação — tabela conferida fora da vigência continua errada.
     const vigencia = (0, perfilUf_1.situacaoDaVigencia)(uf, deathDate);
-    if (vigencia === 'ANTERIOR') {
-        warningMessage = appendWarning(warningMessage, (0, warnings_1.avisoTabelaForaDaVigencia)(uf, perfil.vigenciaDesde, deathDate, perfil.fonteVigencia));
+    if ((0, perfilUf_1.tabelaForaDaVigencia)(vigencia)) {
+        warningMessage = appendWarning(warningMessage, (0, warnings_1.avisoForaDaVigencia)(uf, perfil, deathDate));
     }
     else if (vigencia === 'SEM_DATA') {
         warningMessage = appendWarning(warningMessage, (0, warnings_1.avisoVigenciaSemData)(uf, perfil.vigenciaDesde, perfil.fonteVigencia));
