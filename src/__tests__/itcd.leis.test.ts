@@ -260,6 +260,12 @@ describe('avisos: só quando o ponto muda o imposto do caso', () => {
     });
 });
 
+describe('texto do fundamento', () => {
+    it('MA: escreve o salário mínimo no plural', () => {
+        expect(imposto('MA', 1_000_000).legalText).toContain('32 salários mínimos');
+    });
+});
+
 describe('registro das leis', () => {
     const ufs = Object.keys(LEIS_ITCD) as UF[];
 

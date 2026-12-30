@@ -163,9 +163,13 @@ const RESSALVA_LC_227 =
     'a Lei Complementar federal nº 227/2026, art. 156, § 2º, manda calcular faixa a faixa, e a lei do Estado aplica uma só ' +
     'alíquota sobre o valor inteiro. O cálculo segue a lei do Estado; faixa a faixa, o imposto seria menor.';
 
+/** Quantidade na unidade fiscal da UF. Só o salário mínimo (MA) tem plural; as demais são siglas. */
+const naUnidadeFiscal = (quantia: number, nomeDaUnidade = ''): string =>
+    `${quantia.toLocaleString('pt-BR')} ${nomeDaUnidade === 'salário mínimo' && quantia > 1 ? 'salários mínimos' : nomeDaUnidade}`.trim();
+
 /** Faixas em uma frase, para o fundamento do relatório: "2% até X; 4% até Y; 8% acima". */
 export const descreverFaixas = (regra: RegraItcd, nomeDaUnidade?: string): string => {
-    const limite = (valor: number) => (regra.emUnidadeFiscal ? `${valor.toLocaleString('pt-BR')} ${nomeDaUnidade ?? ''}`.trim() : formatCurrency(valor));
+    const limite = (valor: number) => (regra.emUnidadeFiscal ? naUnidadeFiscal(valor, nomeDaUnidade) : formatCurrency(valor));
     if (regra.faixas.length === 1) return `Alíquota única de ${percentual(regra.faixas[0].aliquota)}`;
     return regra.faixas
         .map(faixa => {
@@ -177,7 +181,7 @@ export const descreverFaixas = (regra: RegraItcd, nomeDaUnidade?: string): strin
 };
 
 export const descreverIsencao = (isencao: IsencaoPorValorItcd, emUnidadeFiscal: boolean, nomeDaUnidade?: string): string => {
-    const valor = (quantia: number) => (emUnidadeFiscal ? `${quantia.toLocaleString('pt-BR')} ${nomeDaUnidade ?? ''}`.trim() : formatCurrency(quantia));
+    const valor = (quantia: number) => (emUnidadeFiscal ? naUnidadeFiscal(quantia, nomeDaUnidade) : formatCurrency(quantia));
     const medida = isencao.medidaPor === 'TOTAL' ? 'total transmitido' : 'valor recebido por pessoa';
     if (isencao.efeito === 'SO_ATE_O_LIMITE') {
         return `Isento quando o ${medida} ${isencao.limiteExclusivo ? 'é menor que' : 'não passa de'} ${valor(isencao.limite)} (${isencao.artigo})`;
