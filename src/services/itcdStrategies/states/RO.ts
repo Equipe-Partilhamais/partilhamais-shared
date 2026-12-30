@@ -1,25 +1,27 @@
+import { LeiItcdUf, RegraItcd } from '../tabelas';
 
-import { ItcdStrategy, ItcdStrategyParams, ItcdResult } from '../types';
-import { calculateSimpleProgressiveTax } from '../utils';
+const regra: RegraItcd = {
+    metodo: 'SOBRE_O_TOTAL',
+    emUnidadeFiscal: true,
+    // "igual ou superior a 6.170 UPFs": quem está no limite exato já paga 4%.
+    faixas: [{ ate: 1_250, aliquota: 0.02 }, { ate: 6_170, aliquota: 0.03, limiteExclusivo: true }, { ate: Infinity, aliquota: 0.04 }],
+    isencao: { limite: 62, medidaPor: 'QUINHAO', efeito: 'SO_ATE_O_LIMITE', artigo: 'art. 6º, IV e § 2º' },
+    artigos: 'art. 5º',
+};
 
-export const ROStrategy: ItcdStrategy = {
-    calculate({ baseValue }: ItcdStrategyParams): ItcdResult {
-        const safeBaseValue = baseValue || 0;
-        
-        // Progressivo por enquadramento
-        const { totalTax, memory } = calculateSimpleProgressiveTax(safeBaseValue, [
-            { limit: 100000, rate: 0.02 },
-            { limit: 300000, rate: 0.03 },
-            { limit: Infinity, rate: 0.04 }
-        ]);
-
-        return {
-            taxAmount: totalTax,
-            effectiveRate: safeBaseValue > 0 ? totalTax / safeBaseValue : 0,
-            legalText: 'ITCD/RO — progressivo por enquadramento (2%, 3%, 4%). Faixas não homologadas nesta versão.',
-            originalTaxAmount: totalTax,
-            discountValue: 0,
-            calculationMemory: memory
-        };
-    }
+export const RO: LeiItcdUf = {
+    tabelas: [
+        {
+            desde: '2001-01-01',
+            norma: 'Lei/RO nº 959/2000',
+            url: 'https://legislacao.sefin.ro.gov.br/normas/541',
+            fonte: 'OFICIAL',
+            consultadaEm: '2026-12-30',
+            causaMortis: regra,
+            doacao: regra,
+        },
+    ],
+    dividas: { abate: 'controvertido', fonte: 'Lei/RO nº 959/2000 e Decreto nº 15.474/2010: não mandam abater nem proíbem' },
+    fonteQuinhao: 'Lei/RO nº 959/2000, arts. 2º, § 1º, e 4º-B',
+    naoAplicado: ['Isenções do único imóvel urbano de moradia, de até 1.250 UPF, e do imóvel rural de até 60 hectares (art. 6º).'],
 };

@@ -14,121 +14,65 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
     for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.calculateItcdForState = void 0;
+exports.calculateItcdForState = exports.LEIS_ITCD = void 0;
 const homologacao_1 = require("./homologacao");
+const perfilUf_1 = require("./perfilUf");
 const warnings_1 = require("./warnings");
+const states_1 = require("./states");
 const MG_1 = require("./states/MG");
-const SP_1 = require("./states/SP");
-const RJ_1 = require("./states/RJ");
-const SC_1 = require("./states/SC");
-const RS_1 = require("./states/RS");
-const DF_1 = require("./states/DF");
-const ES_1 = require("./states/ES");
-const AC_1 = require("./states/AC");
-const AL_1 = require("./states/AL");
-const AM_1 = require("./states/AM");
-const AP_1 = require("./states/AP");
-const BA_1 = require("./states/BA");
-const CE_1 = require("./states/CE");
-const GO_1 = require("./states/GO");
-const MA_1 = require("./states/MA");
-const MT_1 = require("./states/MT");
-const MS_1 = require("./states/MS");
-const PA_1 = require("./states/PA");
-const PB_1 = require("./states/PB");
-const PE_1 = require("./states/PE");
-const PI_1 = require("./states/PI");
-const PR_1 = require("./states/PR");
-const RN_1 = require("./states/RN");
-const RO_1 = require("./states/RO");
-const RR_1 = require("./states/RR");
-const SE_1 = require("./states/SE");
-const TO_1 = require("./states/TO");
+const tabelas_1 = require("./tabelas");
 const Default_1 = require("./states/Default");
 __exportStar(require("./homologacao"), exports);
 __exportStar(require("./types"), exports);
 __exportStar(require("./warnings"), exports);
-const strategies = {
-    'AC': AC_1.ACStrategy,
-    'AL': AL_1.ALStrategy,
-    'AM': AM_1.AMStrategy,
-    'AP': AP_1.APStrategy,
-    'BA': BA_1.BAStrategy,
-    'CE': CE_1.CEStrategy,
-    'DF': DF_1.DFStrategy,
-    'ES': ES_1.ESStrategy,
-    'GO': GO_1.GOStrategy,
-    'MA': MA_1.MAStrategy,
-    'MG': MG_1.MGStrategy,
-    'MS': MS_1.MSStrategy,
-    'MT': MT_1.MTStrategy,
-    'PA': PA_1.PAStrategy,
-    'PB': PB_1.PBStrategy,
-    'PE': PE_1.PEStrategy,
-    'PI': PI_1.PIStrategy,
-    'PR': PR_1.PRStrategy,
-    'RJ': RJ_1.RJStrategy,
-    'RN': RN_1.RNStrategy,
-    'RO': RO_1.ROStrategy,
-    'RR': RR_1.RRStrategy,
-    'RS': RS_1.RSStrategy,
-    'SC': SC_1.SCStrategy,
-    'SE': SE_1.SEStrategy,
-    'SP': SP_1.SPStrategy,
-    'TO': TO_1.TOStrategy
-};
-const appendWarning = (current, extra) => [current, extra].filter(Boolean).join(' ').trim();
+__exportStar(require("./perfilUf"), exports);
+__exportStar(require("./tabelas"), exports);
+var states_2 = require("./states");
+Object.defineProperty(exports, "LEIS_ITCD", { enumerable: true, get: function () { return states_2.LEIS_ITCD; } });
+const strategies = Object.fromEntries(Object.keys(states_1.LEIS_ITCD).map((uf) => [uf, (0, tabelas_1.estrategiaPorTabela)(uf, states_1.LEIS_ITCD[uf].tabelas)]));
+// Só MG tem benefício por prazo e por valor além da tabela.
+strategies.MG = { calculate: MG_1.calcularMG };
 /**
  * Carimba o resultado da estratégia com a confiabilidade da tabela e com os avisos que o
  * consumidor é obrigado a exibir. Fica aqui, e não em cada UF, para que nenhuma estratégia
  * possa "esquecer" de se declarar não homologada.
  */
-const stampReliability = (uf, taxType, result) => {
-    const registro = (0, homologacao_1.getHomologacao)(uf);
+const stampReliability = (uf, params, result) => {
+    const { taxType, deathDate } = params;
     const homologada = (0, homologacao_1.isHomologada)(uf, taxType);
     const confiabilidade = homologada ? 'HOMOLOGADA' : 'NAO_CONFIGURADA';
-    let warningMessage = result.warningMessage;
-    let pendenciaHomologacao;
-    if (!homologada) {
-        if (!registro) {
-            pendenciaHomologacao = `UF "${uf}" sem estratégia própria; cálculo feito pela regra padrão nacional (4%).`;
-        }
-        else {
-            pendenciaHomologacao = (0, homologacao_1.getPendencia)(uf, taxType);
-        }
-        if (taxType === 'DOACAO') {
-            // O motor devolve o número da regra de causa mortis; sem este aviso o usuário
-            // recebe um cálculo de doação com alíquota que ninguém conferiu.
-            warningMessage = appendWarning(warningMessage, (0, warnings_1.avisoAliquotaDoacaoNaoHomologada)(uf));
-        }
-        warningMessage = appendWarning(warningMessage, (0, warnings_1.avisoTabelaNaoHomologada)(uf));
+    const perfil = (0, perfilUf_1.getPerfilItcdUf)(uf, deathDate);
+    const avisos = [result.warningMessage];
+    // Falta de assinatura não é ressalva do cálculo: vai em `pendenciaHomologacao`. A revisão é, e
+    // continua sendo mesmo que alguém assine antes de o ponto ser resolvido.
+    if (perfil.situacaoTabela === 'EM_REVISAO')
+        avisos.push((0, warnings_1.avisoTabelaPorSituacao)(uf, perfil));
+    if (states_1.LEIS_ITCD[uf]) {
+        avisos.push(...(0, tabelas_1.ressalvasDoCaso)(uf, states_1.LEIS_ITCD[uf].tabelas, params, result.taxAmount).map(texto => (0, warnings_1.avisoPontoAConfirmar)(uf, texto)));
     }
+    // A unidade fiscal tem de ser a vigente na data do fato gerador; quando a série não cobre essa
+    // data o número sai do último ponto conhecido e isso precisa aparecer.
     const unidade = result.fiscalUnitUsed;
-    if (unidade) {
-        // "Cobrir a data do fato gerador" e "estar conferido" são coisas diferentes. A série de
-        // hoje tem um único ponto por UF, que ninguém conferiu: se o aviso dependesse só de
-        // `outdated`, o óbito de 2025 — o caso mais comum — sairia sem ressalva nenhuma sobre um
-        // índice que determina o enquadramento da faixa (no RJ, 6% ou 8%).
-        // `!== true` e não `=== false`: dado ausente (payload persistido antigo, estratégia
-        // que venha a montar o objeto fora do tipo) significa RESSALVA, não silêncio.
-        if (unidade.conferida !== true) {
-            warningMessage = appendWarning(warningMessage, (0, warnings_1.avisoIndiceNaoConferido)(uf, unidade.name, unidade.value, unidade.vigenciaInicio));
-        }
-        // A unidade fiscal tem de ser a vigente na data do fato gerador; quando a série não
-        // cobre essa data o número sai do último ponto conhecido e isso precisa aparecer.
-        if (unidade.outdated) {
-            warningMessage = appendWarning(warningMessage, (0, warnings_1.avisoIndiceForaDaVigencia)(unidade.name, unidade.value, unidade.vigenciaInicio));
-        }
-    }
+    if (unidade?.outdated)
+        avisos.push((0, warnings_1.avisoIndiceForaDaVigencia)(unidade.name, unidade.value, unidade.vigenciaInicio));
+    // A vigência das tabelas é conferida contra a data do fato gerador com ou sem homologação:
+    // tabela conferida fora da vigência continua errada.
+    const vigencia = (0, perfilUf_1.situacaoDaVigencia)(uf, deathDate);
+    if ((0, perfilUf_1.tabelaForaDaVigencia)(vigencia))
+        avisos.push((0, warnings_1.avisoForaDaVigencia)(uf, perfil, deathDate));
+    else if (vigencia === 'SEM_DATA')
+        avisos.push((0, warnings_1.avisoVigenciaSemData)(uf));
     return {
         ...result,
         confiabilidade,
-        warningMessage: warningMessage || undefined,
-        pendenciaHomologacao,
+        warningMessage: avisos.filter(Boolean).join(' ') || undefined,
+        pendenciaHomologacao: homologada ? undefined : (0, warnings_1.pendenciaPorSituacao)(perfil),
+        situacaoTabela: perfil.situacaoTabela,
+        ...(vigencia === 'SEM_REGISTRO' ? {} : { vigencia, vigenciaDesde: perfil.vigenciaDesde }),
     };
 };
-const calculateItcdForState = (uf, baseValue, settings, deathDate, taxType = 'CAUSA_MORTIS') => {
-    const strategy = strategies[uf] || Default_1.DefaultStrategy;
-    return stampReliability(uf, taxType, strategy.calculate({ baseValue, settings, deathDate, taxType }));
+const calculateItcdForState = (uf, baseValue, settings, deathDate, taxType = 'CAUSA_MORTIS', dadosDoCaso = {}) => {
+    const params = { baseValue, settings, deathDate, taxType, ...dadosDoCaso };
+    return stampReliability(uf, params, (strategies[uf] || Default_1.DefaultStrategy).calculate(params));
 };
 exports.calculateItcdForState = calculateItcdForState;

@@ -1,33 +1,53 @@
+import { emFaixas, IsencaoPorValorItcd, LeiItcdUf, RegraItcd } from '../tabelas';
 
-import { ItcdStrategy, ItcdStrategyParams, ItcdResult } from '../types';
+const isencao: IsencaoPorValorItcd = { limite: 500, medidaPor: 'QUINHAO', efeito: 'SO_ATE_O_LIMITE', artigo: 'art. 8º, IV' };
 
-// DIVERGÊNCIA CONHECIDA E GRAVE, NÃO CORRIGIDA NESTA PASSAGEM. Os 8% fixos abaixo são o TETO
-// da Lei/SE nº 7.724, de 08/11/2013, aplicado como se fosse alíquota única. O art. 14 tem
-// quatro regimes distintos: causa mortis progressiva 3/6/8% (inciso I, faixas de 2.417 e
-// 12.086 UFP/SE); 2% linear em causa mortis de QUOTAS DE SOCIEDADE (inciso I-A); doação de
-// IMÓVEIS progressiva 2/4/6/8% (inciso II); e 2% linear na doação de BENS MÓVEIS (inciso
-// III-A). Fonte: https://legislacaoonline.sefaz.se.gov.br/ITCMD/Leis/2013/lei7724-13.pdf
-// O pior caso é a doação de bem móvel de R$ 1.000.000: R$ 80.000 aqui contra R$ 20.000 da lei.
-//
-// Dois bloqueios de insumo impedem a correção agora:
-// 1) as faixas são em UFP/SE, que é fixada POR PORTARIA MENSAL (R$ 86,25 em set/2026) e não
-//    existe em services/fiscalUnitsApi.ts — sem a série mensal, o enquadramento de um óbito
-//    de 2024 sairia de um índice de 2026, trocando 3% por 6% em torno dos pontos de corte;
-// 2) escolher entre os quatro regimes exige saber se o bem é imóvel, móvel ou quota de
-//    sociedade, e o motor recebe só o valor da base.
-// Implementar só a tabela do inciso I deixaria a doação de móvel — o maior erro em reais —
-// ainda errada, e trocaria uma sobrecobrança conhecida por uma sobrecobrança nova.
-export const SEStrategy: ItcdStrategy = {
-    calculate({ baseValue }: ItcdStrategyParams): ItcdResult {
-        const safeBaseValue = baseValue || 0;
-        const tax = safeBaseValue * 0.08;
+const doacaoDeMoveis: RegraItcd = {
+    metodo: 'SOBRE_O_TOTAL',
+    emUnidadeFiscal: true,
+    faixas: emFaixas([Infinity, 0.02]),
+    isencao,
+    artigos: 'art. 14, III-A',
+};
 
-        return {
-            taxAmount: tax,
-            effectiveRate: 0.08,
-            legalText: 'Legislação Estadual SE. Alíquota única de 8%.',
-            originalTaxAmount: tax,
-            discountValue: 0
-        };
-    }
+export const SE: LeiItcdUf = {
+    tabelas: [
+        {
+            // As faixas de 6% e 8% da doação de imóveis só valem desde 2024 (Lei nº 9.297/2023, art. 4º).
+            desde: '2024-01-01',
+            norma: 'Lei/SE nº 7.724/2013, redação das Leis nº 8.729/2020 e nº 9.297/2023',
+            url: 'https://aleselegis.al.se.leg.br/Arquivo/Documents/legislacao/html/L77242013.html',
+            fonte: 'OFICIAL',
+            consultadaEm: '2026-12-30',
+            causaMortis: {
+                metodo: 'SOBRE_O_TOTAL',
+                emUnidadeFiscal: true,
+                faixas: emFaixas([2_417, 0.03], [12_086, 0.06], [Infinity, 0.08]),
+                isencao,
+                ressalvas: [
+                    {
+                        texto:
+                            'quotas de sociedade herdadas pagam 2% (art. 14, I-A), e o cadastro de bens não as separa. O cálculo aplica a tabela geral a todos os bens; ' +
+                            'havendo quotas, o imposto é menor.',
+                    },
+                ],
+                artigos: 'art. 14, I e § 1º',
+            },
+            doacao: {
+                metodo: 'SOBRE_O_TOTAL',
+                emUnidadeFiscal: true,
+                faixas: emFaixas([6_900, 0.02], [12_086, 0.04], [27_248, 0.06], [Infinity, 0.08]),
+                isencao,
+                regraDosMoveis: doacaoDeMoveis,
+                artigos: 'art. 14, II e § 1º',
+            },
+        },
+    ],
+    dividas: { abate: 'controvertido', fonte: 'Lei/SE nº 7.724/2013, art. 10: não manda abater nem proíbe' },
+    fonteQuinhao: 'Lei/SE nº 7.724/2013, arts. 8º, IV, e 14, § 1º',
+    naoAplicado: [
+        'Alíquotas de 3% e 1% para fatos geradores e pagamentos até 26/12/2025 (art. 14, § 4º).',
+        'Isenção do único imóvel do espólio, de até 2.600 UFP/SE (art. 8º).',
+        'Soma das doações entre as mesmas pessoas nos últimos 12 meses (art. 10, § 7º).',
+    ],
 };

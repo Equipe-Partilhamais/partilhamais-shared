@@ -1,37 +1,76 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.CEStrategy = void 0;
-const utils_1 = require("../utils");
-const fiscalUnitsApi_1 = require("../../fiscalUnitsApi");
-exports.CEStrategy = {
-    calculate({ baseValue, deathDate }) {
-        const safeBaseValue = baseValue || 0;
-        const unit = fiscalUnitsApi_1.fiscalUnitsApi.requireUnit('CE', { id: 'UFIRCE', name: 'UFIRCE', value: 5.95 }, deathDate);
-        const valueInUnit = safeBaseValue / unit.value;
-        // Lei nº 12.670/1996 - Progressivo NÃO cumulativo em UFIRCE
-        const { totalTax: taxInUnit, memory } = (0, utils_1.calculateSimpleProgressiveTax)(valueInUnit, [
-            { limit: 2500, rate: 0.02 },
-            { limit: 5000, rate: 0.04 },
-            { limit: 10000, rate: 0.06 },
-            { limit: Infinity, rate: 0.08 }
-        ], { name: unit.name, value: unit.value, vigenciaInicio: unit.vigenciaInicio });
-        const totalTaxReais = taxInUnit * unit.value;
-        const conversionStep = (0, utils_1.buildConversionStep)(`Conversão Base (${unit.name})`, safeBaseValue, valueInUnit, { name: unit.name, value: unit.value, vigenciaInicio: unit.vigenciaInicio });
-        return {
-            taxAmount: totalTaxReais,
-            effectiveRate: safeBaseValue > 0 ? totalTaxReais / safeBaseValue : 0,
-            legalText: `Lei nº 12.670/1996. Base em ${unit.name} (R$ ${unit.value.toFixed(2)}).`,
-            originalTaxAmount: totalTaxReais,
-            discountValue: 0,
-            calculationMemory: [conversionStep, ...memory],
-            fiscalUnitUsed: {
-                name: unit.name,
-                value: unit.value,
-                vigenciaInicio: unit.vigenciaInicio,
-                source: unit.source,
-                outdated: unit.outdated,
-                conferida: unit.conferida,
+exports.CE = void 0;
+const tabelas_1 = require("../tabelas");
+const TOTALIDADE_DOS_BENS = {
+    comVariosBeneficiarios: true,
+    acimaDe: 10000,
+    texto: 'a lei define a alíquota pela "totalidade dos bens e direitos transmitidos", e também trata cada herdeiro como um fato gerador. ' +
+        'O cálculo mede a faixa pelo quinhão; medida pelo total da herança, o imposto seria maior.',
+};
+const faixasDaHeranca = (0, tabelas_1.emFaixas)([10000, 0.02], [20000, 0.04], [40000, 0.06], [Infinity, 0.08]);
+const doacao = (artigos) => ({
+    metodo: 'FAIXA_A_FAIXA',
+    emUnidadeFiscal: true,
+    faixas: (0, tabelas_1.emFaixas)([25000, 0.02], [150000, 0.04], [250000, 0.06], [Infinity, 0.08]),
+    artigos,
+});
+exports.CE = {
+    tabelas: [
+        {
+            desde: '2016-01-01',
+            norma: 'Lei/CE nº 15.812/2015',
+            url: 'https://belt.al.ce.gov.br/index.php/component/k2/item/3589-lei-n-15-812-de-20-07-15-d-o-23-07-15',
+            fonte: 'OFICIAL',
+            consultadaEm: '2026-12-30',
+            causaMortis: {
+                metodo: 'FAIXA_A_FAIXA',
+                emUnidadeFiscal: true,
+                faixas: faixasDaHeranca,
+                isencao: { limite: 7000, medidaPor: 'QUINHAO', efeito: 'DEDUZ_DA_BASE', artigo: 'art. 8º, I, "a", e § 1º' },
+                ressalvas: [TOTALIDADE_DOS_BENS],
+                artigos: 'arts. 16, I, e 17',
             },
-        };
-    }
+            doacao: doacao('arts. 16, II, e 17'),
+        },
+        {
+            // O Diário Oficial de 22/12/2026 recusou o acesso: a lei nova foi lida em repositório privado.
+            desde: '2027-01-01',
+            norma: 'Lei/CE nº 20.075/2026',
+            url: 'https://www.legisweb.com.br/legislacao/?id=506852',
+            fonte: 'SECUNDARIA',
+            consultadaEm: '2026-12-30',
+            dividas: { abate: true, fonte: 'Lei/CE nº 20.075/2026, art. 14, § 6º' },
+            causaMortis: {
+                metodo: 'FAIXA_A_FAIXA',
+                emUnidadeFiscal: true,
+                faixas: faixasDaHeranca,
+                isencao: { limite: 7000, medidaPor: 'QUINHAO', efeito: 'DEDUZ_DA_BASE', deduzAte: 40000, artigo: 'art. 9º, I, "b", e §§ 1º e 2º' },
+                ressalvas: [
+                    TOTALIDADE_DOS_BENS,
+                    {
+                        acimaDe: 40000,
+                        antesDe: '2027-03-22',
+                        texto: 'a Lei nº 20.075/2026 tirou a dedução de 7.000 Ufirces de quem chega à faixa de 8%, o que aumenta o imposto. Pela regra dos 90 dias ' +
+                            '(Constituição, art. 150, III, "c"), a mudança pode só valer para óbitos a partir de 22/03/2027; o cálculo já não deduz.',
+                    },
+                    {
+                        acimaDe: 40000,
+                        ate: 47000,
+                        texto: 'a dedução de 7.000 Ufirces cai quando o valor chega à faixa de 8%, e a lei não diz se o valor comparado é o quinhão antes ou depois da dedução. ' +
+                            'O cálculo compara o quinhão antes dela; na outra leitura, o imposto seria menor.',
+                    },
+                ],
+                artigos: 'arts. 25, I, e 26',
+            },
+            doacao: doacao('arts. 25, II, e 26'),
+        },
+    ],
+    dividas: { abate: 'controvertido', fonte: 'Lei/CE nº 15.812/2015 e Decreto nº 32.082/2016: não mandam abater nem proíbem' },
+    fonteQuinhao: 'Lei/CE nº 15.812/2015, art. 3º, § 2º, e Lei/CE nº 20.075/2026, art. 5º',
+    naoAplicado: [
+        'Desde 2027, isenção de até 10.000 Ufirces para herdeiro inscrito no CadÚnico (Lei nº 20.075/2026, art. 9º, I, "a").',
+        'Desde 2027, isenção da doação em dinheiro de até 250 Ufirces em 12 meses (art. 9º, III, "a").',
+        'Desde 2027, soma das doações entre as mesmas pessoas nos últimos 12 meses (art. 3º, § 5º).',
+    ],
 };

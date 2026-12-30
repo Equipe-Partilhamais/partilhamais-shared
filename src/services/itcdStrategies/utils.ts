@@ -83,7 +83,7 @@ export const calculateMarginalTax = (value: number, brackets: { limit: number, r
     return { totalTax, memory };
 };
 
-// Helper: Cálculo de Progressividade Simples / Não Cumulativa (Ex: MT, AL, CE)
+// Helper: Cálculo de Progressividade Simples / Não Cumulativa (Ex: MT, AL, BA)
 // Aplica a alíquota da faixa final sobre o TOTAL da base.
 export const calculateSimpleProgressiveTax = (value: number, brackets: { limit: number, rate: number }[], unitInfo?: BracketUnitInfo): { totalTax: number, memory: ItcdCalculationMemory[] } => {
     // Encontrar a faixa de enquadramento

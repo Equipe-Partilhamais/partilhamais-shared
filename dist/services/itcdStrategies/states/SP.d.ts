@@ -1,2 +1,2 @@
-import { ItcdStrategy } from '../types';
-export declare const SPStrategy: ItcdStrategy;
+import { LeiItcdUf } from '../tabelas';
+export declare const SP: LeiItcdUf;

@@ -31,7 +31,7 @@ describe('memória de cálculo do ITCD', () => {
         // 2.000.000 / 4,7508 = 420.981,73 UFIR-RJ -> acima de 400.000 UFIR -> 8%
         expect(resultado.taxAmount).toBeCloseTo(160_000, 2);
 
-        const linha = resultado.calculationMemory![0];
+        const [, linha] = resultado.calculationMemory!;
         expect(linha.tax).toBeCloseTo(160_000, 2);
         expect(linha.base).toBeCloseTo(2_000_000, 2);
         // O número em UFIR (420.981,73) é o que antes vazava para a coluna "Imposto".
@@ -49,39 +49,45 @@ describe('memória de cálculo do ITCD', () => {
         expect(resultado.taxAmount).toBeCloseTo(50_000, 2);
 
         const memoria = resultado.calculationMemory!;
-        // Uma linha só: a decomposição em faixas era o cálculo marginal que a lei não autoriza.
-        expect(memoria).toHaveLength(1);
-        expect(memoria[0].tax).toBeCloseTo(50_000, 2);
-        expect(memoria[0].rate).toBeCloseTo(0.05, 4);
-        expect(memoria[0].base).toBeCloseTo(1_000_000, 2);
-        expect(memoria[0].valueInUnits).toBeCloseTo(36_859.5651, 4);
-        expect(memoria[0].unitName).toBe('UPF/RS');
+        // Conversão e uma linha só: a decomposição em faixas era o cálculo marginal que a lei não autoriza.
+        expect(memoria).toHaveLength(2);
+        expect(memoria[1].tax).toBeCloseTo(50_000, 2);
+        expect(memoria[1].rate).toBeCloseTo(0.05, 4);
+        expect(memoria[1].base).toBeCloseTo(1_000_000, 2);
+        expect(memoria[1].valueInUnits).toBeCloseTo(36_859.5651, 4);
+        expect(memoria[1].unitName).toBe('UPF/RS');
     });
 
     it('MT — a linha de conversão não gera imposto', () => {
         const resultado = calculateItcdForState('MT', 1_000_000, SETTINGS, OBITO, 'CAUSA_MORTIS');
 
-        // 1.000.000 / 243,49 = 4.106,94 UPF -> faixa até 8.000 UPF -> 4% sobre o total
-        expect(resultado.taxAmount).toBeCloseTo(40_000, 2);
+        // 1.000.000 / 250,83 = 3.986,76 UPF: isento até 1.500 (R$ 376.245,00) e 2% sobre os R$ 623.755,00 restantes
+        expect(resultado.taxAmount).toBeCloseTo(12_475.10, 2);
 
-        const [conversao, faixa] = resultado.calculationMemory!;
+        const [conversao, isento, faixa] = resultado.calculationMemory!;
         expect(conversao.isConversionStep).toBe(true);
         expect(conversao.tax).toBe(0);
-        expect(conversao.valueInUnits).toBeCloseTo(4_106.9448, 2);
-        expect(faixa.tax).toBeCloseTo(40_000, 2);
-        expect(faixa.base).toBeCloseTo(1_000_000, 2);
+        expect(conversao.valueInUnits).toBeCloseTo(3_986.7639, 2);
+        expect(isento.tax).toBe(0);
+        expect(faixa.tax).toBeCloseTo(12_475.10, 2);
+        expect(faixa.base).toBeCloseTo(623_755, 2);
     });
 
     it('CE — a linha de conversão não gera imposto', () => {
         const resultado = calculateItcdForState('CE', 1_000_000, SETTINGS, OBITO, 'CAUSA_MORTIS');
 
-        // 1.000.000 / 6,02969 = 165.846,01 UFIRCE -> acima de 10.000 UFIRCE -> 8%
-        expect(resultado.taxAmount).toBeCloseTo(80_000, 2);
+        // 1.000.000 / 6,02969 = 165.846,0054 UFIRCE, menos 7.000, em quatro faixas (Lei/CE nº 15.812/2015, arts. 8º e 17):
+        // 10.000 x 2% + 10.000 x 4% + 20.000 x 6% + 118.846,0054 x 8% = 11.307,6804 UFIRCE
+        const esperado = 68_181.8076;
+        expect(resultado.taxAmount).toBeCloseTo(esperado, 2);
 
-        const [conversao, faixa] = resultado.calculationMemory!;
+        const [conversao, deducao, ...faixas] = resultado.calculationMemory!;
         expect(conversao.tax).toBe(0);
         expect(conversao.valueInUnits).toBeCloseTo(165_846.0054, 2);
-        expect(faixa.tax).toBeCloseTo(80_000, 2);
+        expect(deducao.tax).toBe(0);
+        expect(deducao.base).toBeCloseTo(7_000 * 6.02969, 2);
+        expect(faixas).toHaveLength(4);
+        expect(somaImposto(faixas)).toBeCloseTo(esperado, 2);
     });
 
     it('MG doação — memória fecha com o imposto, com e sem o desconto do art. 23-A', () => {
