@@ -95,6 +95,7 @@ describe('CALC-08 — meação, emolumentos e doação também em centavos', () 
     it('evento de doação por excesso de quinhão sai a centavo', () => {
         const r = calculatePartition(
             caso({
+                settings: { excessTreatment: 'GIFT' },
                 heirs: [filho('c1', { residenceState: 'MG' }), filho('c2', { residenceState: 'RJ' }), filho('c3', { residenceState: 'RJ' })],
                 assets: [conta('conta', 100_000.01, { assignments: [{ personId: 'c1', percentage: 100 }] })],
             })

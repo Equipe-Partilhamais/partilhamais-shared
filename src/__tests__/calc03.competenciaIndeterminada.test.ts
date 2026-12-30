@@ -78,6 +78,7 @@ describe('CALC-03 — domicílio do falecido vazio, óbito a partir de 20/12/202
     it('a doação por excesso de quinhão com doador sem domicílio informado avisa a estimativa', () => {
         const r = calculatePartition(
             caso({
+                settings: { excessTreatment: 'GIFT' },
                 heirs: [filho('c1', { residenceState: 'MG' }), filho('c2')],
                 assets: [conta('conta', 200_000, { assignments: [{ personId: 'c1', percentage: 100, value: 200_000 }] })],
             })

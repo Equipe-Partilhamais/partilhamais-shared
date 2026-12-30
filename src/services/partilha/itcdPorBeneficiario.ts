@@ -161,7 +161,7 @@ export const calcularItcdDaUf = (p: ParametrosItcdDaUf): ItcdUfCalculado => {
             legalText: meta.legalText,
             originalTaxAmount: 0,
             discountValue: 0,
-            warningMessage: [avisoItcdSemBeneficiarios(state, fromCents(baseCentavos)), meta.warningMessage].filter(Boolean).join(' '),
+            warningMessage: [baseCentavos > 0 && avisoItcdSemBeneficiarios(state, fromCents(baseCentavos)), meta.warningMessage].filter(Boolean).join(' '),
             confiabilidade: meta.confiabilidade,
             pendenciaHomologacao: meta.pendenciaHomologacao,
             calculationMemory: [],

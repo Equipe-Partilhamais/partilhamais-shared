@@ -59,6 +59,7 @@ describe('2. o evento de doação diz se a competência é estimada (`competenci
     const doacao = (doador: Record<string, unknown>, donatario: Record<string, unknown> = { residenceState: 'MG' }) =>
         calculatePartition(
             caso({
+                settings: { excessTreatment: 'GIFT' },
                 heirs: [filho('c1', donatario), filho('c2', doador)],
                 assets: [conta('conta', 200_000, { assignments: [{ personId: 'c1', percentage: 100 }] })],
             })
@@ -93,7 +94,7 @@ describe('3. atribuição com valor líquido negativo', () => {
         calculatePartition(
             caso({
                 deceased: { lastResidenceState: 'MG' },
-                settings: { selectedState: 'MG' },
+                settings: { excessTreatment: 'GIFT', selectedState: 'MG' },
                 heirs: [filho('ana', { name: 'Ana', residenceState: 'MG' }), filho('bruno', { name: 'Bruno', residenceState: 'MG' })],
                 assets: [
                     bem('imovel', 200_000, { state: 'MG', assignments: [{ personId: 'ana', percentage: 100 }] }),
