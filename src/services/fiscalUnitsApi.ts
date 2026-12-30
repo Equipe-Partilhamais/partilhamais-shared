@@ -51,10 +51,8 @@ interface FiscalUnitSeries {
     name: string;
     description: string;
     periodicidade: FiscalUnitPeriodicidade;
-    /** Ordenada por vigenciaInicio crescente. Vazia quando o índice não foi obtido (ver `bloqueio`). */
+    /** Ordenada por vigenciaInicio crescente. */
     vigencias: FiscalUnitVigencia[];
-    /** Preenchido só nas UFs sem índice: por que a fonte oficial não entregou o valor. */
-    bloqueio?: string;
 }
 
 // Nenhum ponto da série foi conferido: `pesquisa` marca a origem da norma, não a homologação.
@@ -71,6 +69,11 @@ const pesquisa = (vigenciaInicio: string, value: number, source: string): Fiscal
 const FONTE_UFR_PB = 'Tabela oficial da UFR-PB — Secretaria de Estado da Fazenda da Paraíba (sefaz.pb.gov.br/info/indices-e-tabelas/ufr-pb)';
 const ufrPb = (vigenciaInicio: string, value: number): FiscalUnitVigencia =>
     pesquisa(vigenciaInicio, value, FONTE_UFR_PB);
+
+// A SEFAZ-AP publica a UPF/AP numa tabela única, mês a mês, sem citar o ato de cada mês.
+const FONTE_UPF_AP =
+    'Demonstrativo de consolidação das UPF/AP, SEFAZ-AP (COARE), emitido em 07/12/2026 (sigdoc.ap.gov.br, pasta "Tabela de Atualização (UPF)")';
+const upfAp = (vigenciaInicio: string, value: number): FiscalUnitVigencia => pesquisa(vigenciaInicio, value, FONTE_UPF_AP);
 
 const upfMt = (vigenciaInicio: string, value: number, portaria: string, diario: string): FiscalUnitVigencia =>
     pesquisa(vigenciaInicio, value, `Portaria SEFAZ-MT nº ${portaria}, DOE-MT de ${diario}`);
@@ -216,8 +219,10 @@ const SERIES: Record<string, FiscalUnitSeries> = {
             ufpSe('2025-03-01', 70.46, '0055/2025', '20/02/2025'),
             ufpSe('2025-04-01', 71.16, '0074/2025', '14/03/2025'),
             ufpSe('2025-05-01', 71.84, '0104/2025', '23/04/2025'),
+            ufpSe('2025-06-01', 72.61, '131/2025', '15/05/2025'),
             ufpSe('2025-07-01', 73.43, '0171/2025', '18/06/2025'),
             ufpSe('2025-08-01', 74.24, '0200/2025', '21/07/2025'),
+            ufpSe('2025-09-01', 75.19, '220/2025', '26/08/2025'),
             ufpSe('2025-10-01', 76.06, '0248/2025', '16/09/2025'),
             ufpSe('2025-11-01', 76.99, '0284/2025', '20/10/2025'),
             ufpSe('2025-12-01', 77.98, '0322/2025', '19/11/2025'),
@@ -255,6 +260,7 @@ const SERIES: Record<string, FiscalUnitSeries> = {
         vigencias: [
             pesquisa('2025-01-01', 36.03, 'Portaria SEF/AL nº 2.075/2024, DOE de 30/12/2024'),
             pesquisa('2026-01-01', 37.62, 'Portaria SEF/AL nº 2.452/2025, DOE de 30/12/2025'),
+            pesquisa('2027-01-01', 39.53, 'Instrução Normativa SEF/AL nº 97/2026, art. 1º, DOE de 29/12/2026'),
         ],
     },
     ES: {
@@ -265,6 +271,7 @@ const SERIES: Record<string, FiscalUnitSeries> = {
         vigencias: [
             pesquisa('2025-01-01', 4.7175, 'Consulta oficial do VRTE, SEFAZ-ES; decreto não localizado'),
             pesquisa('2026-01-01', 4.9383, 'Decreto/ES nº 6.265-R, de 11/12/2025, e consulta oficial do VRTE, SEFAZ-ES'),
+            pesquisa('2027-01-01', 5.1669, 'Decreto/ES nº 6.546-R, de 16/12/2026, DOE de 17/12/2026'),
         ],
     },
     // As isenções do ITCD do Maranhão são medidas em salários mínimos (Lei/MA nº 7.799/2002, art. 107-A).
@@ -288,6 +295,7 @@ const SERIES: Record<string, FiscalUnitSeries> = {
             pesquisa('2024-01-01', 4.5782, 'Valor citado em ato da SEMAS, DOE/PA de 18/12/2024; portaria da SEFA não localizada'),
             pesquisa('2025-01-01', 4.8013, 'Portaria SEFA/PA nº 708, de 18/12/2024, citada no DOE/PA de 08/01/2025'),
             pesquisa('2026-01-01', 5.0155, 'Portaria SEFA/PA nº 640, de 15/12/2025, citada no DOE/PA de 16/01/2026'),
+            pesquisa('2027-01-01', 5.2571, 'Portaria SEFA/PA nº 878, de 15/12/2026, DOE/PA de 16/12/2026'),
         ],
     },
     PI: {
@@ -317,11 +325,32 @@ const SERIES: Record<string, FiscalUnitSeries> = {
         name: 'UPF/AP',
         description: 'Unidade Padrão Fiscal do Estado do Amapá',
         periodicidade: 'MENSAL',
-        // Sem valor: inventar um número aqui converteria as faixas do ITCD com índice errado.
-        vigencias: [],
-        bloqueio:
-            'Índice não obtido em fonte oficial: até 30/12/2026 nenhuma portaria com o valor da UPF/AP em reais foi localizada ' +
-            'no portal da SEFAZ-AP nem no Diário Oficial do Estado.',
+        vigencias: [
+            upfAp('2025-01-01', 4.5751),
+            upfAp('2025-02-01', 4.615),
+            upfAp('2025-03-01', 4.62),
+            upfAp('2025-04-01', 4.6662),
+            upfAp('2025-05-01', 4.6662),
+            upfAp('2025-06-01', 4.6802),
+            upfAp('2025-07-01', 4.6802),
+            upfAp('2025-08-01', 4.6802),
+            upfAp('2025-09-01', 4.6802),
+            upfAp('2025-10-01', 4.6896),
+            upfAp('2025-11-01', 4.7065),
+            upfAp('2025-12-01', 4.7065),
+            upfAp('2026-01-01', 4.7069),
+            upfAp('2026-02-01', 4.7116),
+            upfAp('2026-03-01', 4.7211),
+            upfAp('2026-04-01', 4.7211),
+            upfAp('2026-05-01', 4.7749),
+            upfAp('2026-06-01', 4.89),
+            upfAp('2026-07-01', 4.9325),
+            upfAp('2026-08-01', 4.9325),
+            upfAp('2026-09-01', 4.9325),
+            upfAp('2026-10-01', 4.9355),
+            upfAp('2026-11-01', 5.0095),
+            upfAp('2026-12-01', 5.0671),
+        ],
     },
 };
 
@@ -399,12 +428,11 @@ export const fiscalUnitsApi = {
     /**
      * Valor da unidade fiscal da UF vigente na data informada (data do óbito/doação).
      * Sem `referenceDate` devolve o último ponto conhecido, já marcado como `outdated`.
-     * Devolve `null` tanto para UF sem série quanto para UF com índice bloqueado — nesse caso
-     * não existe número a entregar; use `listSeriesBloqueadas()` para saber o motivo.
+     * Devolve `null` para UF sem série.
      */
     getUnit: (uf: string, referenceDate?: string): FiscalUnit | null => {
         const series = SERIES[uf];
-        if (!series || series.vigencias.length === 0) return null;
+        if (!series) return null;
 
         const { entry, outdated, lacuna, competenciaAlvo } = resolveVigencia(series, referenceDate);
 
@@ -434,7 +462,6 @@ export const fiscalUnitsApi = {
     /** Séries cuja última vigência conhecida é anterior ao ano informado — insumo externo pendente. */
     listSeriesPendentes: (year: number): { uf: string; name: string; ultimaVigencia: string }[] =>
         Object.entries(SERIES)
-            .filter(([, series]) => series.vigencias.length > 0)
             .map(([uf, series]) => ({
                 uf,
                 name: series.name,
@@ -443,21 +470,12 @@ export const fiscalUnitsApi = {
             .filter(item => Number(item.ultimaVigencia.slice(0, 4)) < year),
 
     /**
-     * UFs cujo índice não foi obtido em fonte oficial. Não é o mesmo que série desatualizada:
-     * aqui não há número nenhum, e qualquer conversão de faixa para reais é impossível.
-     */
-    listSeriesBloqueadas: (): { uf: string; name: string; motivo: string }[] =>
-        Object.entries(SERIES)
-            .filter(([, series]) => !!series.bloqueio)
-            .map(([uf, series]) => ({ uf, name: series.name, motivo: series.bloqueio! })),
-
-    /**
      * Meses do ano informado sem vigência própria numa série mensal (retorna vazio para série
      * anual). É o que permite à tela avisar de antemão qual competência vai sair com ressalva.
      */
     listLacunasMensais: (uf: string, year: number): string[] => {
         const series = SERIES[uf];
-        if (!series || series.periodicidade !== 'MENSAL' || series.vigencias.length === 0) return [];
+        if (!series || series.periodicidade !== 'MENSAL') return [];
 
         const publicados = new Set(series.vigencias.map(v => v.vigenciaInicio.slice(0, 7)));
         const lacunas: string[] = [];

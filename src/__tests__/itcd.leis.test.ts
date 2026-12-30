@@ -19,6 +19,7 @@ describe('herança de R$ 1.000.000,00 para um herdeiro, óbito em março de 2026
         ['AC', 38_000],
         ['AL', 40_000],
         ['AM', 0],
+        ['AP', 60_000],
         ['BA', 80_000],
         ['CE', 67_654.51],
         ['DF', 40_000],
@@ -46,11 +47,23 @@ describe('herança de R$ 1.000.000,00 para um herdeiro, óbito em março de 2026
         expect(heranca(uf, 1_000_000)).toBeCloseTo(esperado, 1);
     });
 
-    it('AP: sem o valor da UPF/AP não há imposto a afirmar', () => {
-        const resultado = imposto('AP', 1_000_000);
-        expect(resultado.semUnidadeFiscal).toBe(true);
-        expect(resultado.situacaoTabela).toBe('EM_REVISAO');
-        expect(resultado.warningMessage).toContain('UPF/AP');
+    it('AP: a faixa é a da UPF/AP do mês do óbito', () => {
+        // 1.000.000 / 4,7211 = 211.815 UPF (6%); em dezembro, 1.000.000 / 5,0671 = 197.351 UPF (5%).
+        expect(heranca('AP', 1_000_000, '2026-12-10')).toBeCloseTo(50_000, 2);
+        expect(imposto('AP', 1_000_000).situacaoTabela).toBe('PESQUISADA');
+        expect(doacao('AP', 1_000_000)).toBeCloseTo(40_000, 2);
+        expect(imposto('AP', 1_000_000, '2027-01-10').semUnidadeFiscal).toBe(true);
+    });
+
+    it('AP: avisa sobre a totalidade dos bens e sobre os 90 dias da alta de 2025', () => {
+        const comVarios = { totalTransmitido: 1_000_000 };
+        expect(imposto('AP', 500_000, MARCO_DE_2026, 'CAUSA_MORTIS', comVarios).warningMessage).toContain('totalidade dos bens');
+        expect(imposto('AP', 1_000_000).warningMessage).not.toContain('totalidade dos bens');
+        expect(imposto('AP', 1_000_000, '2025-03-19').warningMessage).toContain('regra dos 90 dias');
+        expect(imposto('AP', 1_000_000, '2025-03-20').warningMessage ?? '').not.toContain('regra dos 90 dias');
+        // Até 100.000 UPF a tabela nova não passa dos 4% da lei anterior.
+        expect(imposto('AP', 400_000, '2025-02-10').warningMessage ?? '').not.toContain('regra dos 90 dias');
+        expect(imposto('AP', 400_000, '2025-02-10', 'DOACAO').warningMessage).toContain('regra dos 90 dias');
     });
 });
 
@@ -239,11 +252,11 @@ describe('avisos: só quando o ponto muda o imposto do caso', () => {
         expect(imposto('RR', 20_000, MARCO_DE_2026, 'CAUSA_MORTIS', comVarios).warningMessage).toContain('50 UFERR');
     });
 
-    it('índice de 2027 não publicado só pesa quando ainda pode mudar o imposto', () => {
+    it('índice não publicado só pesa quando ainda pode mudar o imposto', () => {
         // A isenção do ES é de cerca de R$ 25 mil: uma doação de R$ 1 milhão não depende da VRTE.
-        expect(imposto('ES', 1_000_000, '2027-02-01', 'DOACAO').warningMessage).toBeUndefined();
-        expect(imposto('ES', 26_000, '2027-02-01', 'DOACAO').semUnidadeFiscal).toBe(true);
-        expect(imposto('PA', 1_000_000, '2027-02-01').semUnidadeFiscal).toBe(true);
+        expect(imposto('ES', 1_000_000, '2028-02-01', 'DOACAO').warningMessage).toBeUndefined();
+        expect(imposto('ES', 26_000, '2028-02-01', 'DOACAO').semUnidadeFiscal).toBe(true);
+        expect(imposto('PA', 1_000_000, '2028-02-01').semUnidadeFiscal).toBe(true);
     });
 });
 
@@ -277,8 +290,8 @@ describe('registro das leis', () => {
         });
     });
 
-    it('só AM e AP estão em revisão, e só essas travam a minuta', () => {
-        expect(ufs.filter(uf => exigeConfirmacaoNaMinuta(uf, MARCO_DE_2026))).toEqual(['AM', 'AP']);
+    it('só AM está em revisão, e só ela trava a minuta', () => {
+        expect(ufs.filter(uf => exigeConfirmacaoNaMinuta(uf, MARCO_DE_2026))).toEqual(['AM']);
         expect(exigeConfirmacaoNaMinuta('AP', '2024-12-31')).toBe(false);
     });
 });

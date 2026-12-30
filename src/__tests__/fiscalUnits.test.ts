@@ -42,10 +42,8 @@ describe('séries de unidades fiscais', () => {
     });
 
     it('lista as séries que ainda não têm o índice do ano pedido', () => {
-        // Atos de 2027 não localizados até 30/12/2026.
-        expect(fiscalUnitsApi.listSeriesPendentes(2027).map(item => item.uf).sort()).toEqual(['AL', 'CE', 'ES', 'PA']);
-        // AP não entra: lá não há série nenhuma, e sim bloqueio de índice.
-        expect(fiscalUnitsApi.listSeriesBloqueadas().map(item => item.uf)).toEqual(['AP']);
+        // CE: ato de 2027 não publicado até 30/12/2026. AP: a tabela é mensal e janeiro ainda não saiu.
+        expect(fiscalUnitsApi.listSeriesPendentes(2027).map(item => item.uf).sort()).toEqual(['AP', 'CE']);
     });
 
     it('índice dentro da vigência e sem assinatura não vira aviso: fica em `conferida`', () => {

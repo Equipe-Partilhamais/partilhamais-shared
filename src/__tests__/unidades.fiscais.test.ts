@@ -32,13 +32,13 @@ describe('séries de unidades fiscais — resolução por competência', () => {
 
 describe('buracos na série mensal', () => {
     it('mês sem valor publicado sai marcado, e não com o valor do mês anterior em silêncio', () => {
-        // A portaria da UFP/SE de junho de 2025 não foi localizada.
-        const buraco = fiscalUnitsApi.getUnit('SE', '2025-06-15')!;
+        // A UPF/AP de janeiro de 2027 ainda não tinha sido publicada em 30/12/2026.
+        const buraco = fiscalUnitsApi.getUnit('AP', '2027-01-15')!;
 
         expect(buraco.lacunaNaSerie).toBe(true);
         expect(buraco.outdated).toBe(true);
-        expect(buraco.vigenciaInicio).toBe('2025-05-01');
-        expect(buraco.source).toContain('SÉRIE MENSAL SEM VALOR PARA 06/2025');
+        expect(buraco.vigenciaInicio).toBe('2026-12-01');
+        expect(buraco.source).toContain('SÉRIE MENSAL SEM VALOR PARA 01/2027');
     });
 
     it('mês com valor próprio não é tratado como buraco', () => {
@@ -50,8 +50,8 @@ describe('buracos na série mensal', () => {
     });
 
     it('o motor avisa quando o óbito cai em mês sem índice', () => {
-        const emBuraco = calculateItcdForState('SE', 1_000_000, {}, '2025-06-15', 'CAUSA_MORTIS');
-        const emMesPublicado = calculateItcdForState('SE', 1_000_000, {}, '2026-09-15', 'CAUSA_MORTIS');
+        const emBuraco = calculateItcdForState('AP', 1_000_000, {}, '2027-01-15', 'CAUSA_MORTIS');
+        const emMesPublicado = calculateItcdForState('AP', 1_000_000, {}, '2026-09-15', 'CAUSA_MORTIS');
 
         expect(emBuraco.fiscalUnitUsed!.outdated).toBe(true);
         expect(emBuraco.semUnidadeFiscal).toBe(true);
@@ -60,7 +60,8 @@ describe('buracos na série mensal', () => {
     });
 
     it('lista os meses sem vigência do ano, para a série mensal', () => {
-        expect(fiscalUnitsApi.listLacunasMensais('SE', 2025)).toEqual(['2025-06', '2025-09']);
+        expect(fiscalUnitsApi.listLacunasMensais('SE', 2025)).toEqual([]);
+        expect(fiscalUnitsApi.listLacunasMensais('AP', 2027)).toContain('2027-01');
         expect(fiscalUnitsApi.listLacunasMensais('MT', 2026)).toEqual([]);
         // Série anual não tem competência mensal a cobrar.
         expect(fiscalUnitsApi.listLacunasMensais('RJ', 2026)).toEqual([]);
@@ -89,15 +90,19 @@ describe('índice defasado mudava a faixa do imposto', () => {
     });
 });
 
-describe('UF sem índice em fonte oficial', () => {
-    it('AP não entrega valor nenhum e diz por quê', () => {
-        // Inventar a UPF/AP converteria as faixas do ITCD com índice errado.
-        expect(fiscalUnitsApi.getUnit('AP', '2026-03-10')).toBeNull();
-        expect(fiscalUnitsApi.getAllUnits('2026-03-10').some(u => u.name === 'UPF/AP')).toBe(false);
-
-        const bloqueadas = fiscalUnitsApi.listSeriesBloqueadas();
-        expect(bloqueadas.map(item => item.uf)).toEqual(['AP']);
-        expect(bloqueadas[0].motivo).toContain('nenhuma portaria com o valor da UPF/AP');
+describe('índices lidos no ato oficial', () => {
+    it.each([
+        ['AP', '2025-01-15', 4.5751],
+        ['AP', '2025-12-31', 4.7065],
+        ['AP', '2026-03-01', 4.7211],
+        ['AP', '2026-12-30', 5.0671],
+        ['SE', '2025-06-15', 72.61],
+        ['SE', '2025-09-15', 75.19],
+        ['PA', '2027-05-01', 5.2571],
+        ['ES', '2027-05-01', 5.1669],
+        ['AL', '2027-05-01', 39.53],
+    ] as const)('%s em %s: %d', (uf, data, valor) => {
+        expect(fiscalUnitsApi.getUnit(uf, data)).toEqual(expect.objectContaining({ value: valor, outdated: false, lacunaNaSerie: false }));
     });
 
     it('RO deixou de ser bloqueada: a UPF/RO de 2026 está na SEFIN', () => {

@@ -52,8 +52,10 @@ describe('CALC-06 — no resultado da partilha (tela e DOCX) e na minuta', () =>
         expect(resultado.minuta.exigeConfirmacao).toBe(false);
     });
 
-    it('AP sem UPF: imposto indeterminado, e não R$ 0,00 com cara de isenção', () => {
-        const resultado = calculatePartition(caso({ heirs: [filho('f1')], assets: [bem('imovel', 1_000_000, { state: 'AP' })] }));
+    it('AP em mês sem UPF: imposto indeterminado, e não R$ 0,00 com cara de isenção', () => {
+        const resultado = calculatePartition(
+            caso({ deceased: { deathDate: '2027-01-15' }, heirs: [filho('f1')], assets: [bem('imovel', 1_000_000, { state: 'AP' })] })
+        );
         expect(resultado.itcdBreakdown[0]).toEqual(expect.objectContaining({ calculoIndeterminado: true, semUnidadeFiscal: true }));
         expect(resultado.itcdIndeterminado).toBe(true);
         expect(resultado.minuta.exigeConfirmacao).toBe(true);
@@ -74,7 +76,7 @@ describe('CALC-06 — no resultado da partilha (tela e DOCX) e na minuta', () =>
 
     it.each([
         ['CE', 'sem Ufirce de 2027', 'INDICE_FISCAL_FORA_DA_VIGENCIA'],
-        ['AP', 'sem UPF/AP', 'TABELA_EM_REVISAO'],
+        ['AP', 'sem a UPF/AP do mês', 'INDICE_FISCAL_FORA_DA_VIGENCIA'],
     ])('doação em %s %s: o total sai como indeterminado', (residenceState, _motivo, codigo) => {
         const resultado = calculatePartition(
             caso({

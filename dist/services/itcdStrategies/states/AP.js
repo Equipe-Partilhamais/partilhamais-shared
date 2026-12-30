@@ -2,6 +2,38 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AP = void 0;
 const tabelas_1 = require("../tabelas");
+const LEI_3149 = {
+    norma: 'Lei/AP nº 3.149/2024',
+    url: 'https://elegis.al.ap.leg.br/portal/proposicao/91327/texto-integral',
+    fonte: 'OFICIAL',
+    consultadaEm: '2026-12-30',
+};
+const TOTALIDADE_DOS_BENS = {
+    comVariosBeneficiarios: true,
+    acimaDe: 5000,
+    texto: 'o art. 13, § 1º, escolhe a alíquota pela "totalidade dos bens e direitos transmitidos". ' +
+        'O cálculo mede a faixa pelo quinhão; medida pelo total da herança, o imposto seria maior.',
+};
+/** A lei saiu em 20/12/2024: a alíquota maior que a da lei anterior só poderia ser cobrada 90 dias depois. */
+const altaAntesDos90Dias = (acimaDe) => ({
+    acimaDe,
+    texto: 'a Lei nº 3.149/2024 aumentou a alíquota desta faixa. Pela regra dos 90 dias (Constituição, art. 150, III, "c"), ' +
+        'o aumento pode só valer a partir de 20/03/2025; o cálculo já usa a alíquota nova.',
+});
+const heranca = (ressalvas = []) => ({
+    metodo: 'SOBRE_O_TOTAL',
+    emUnidadeFiscal: true,
+    faixas: (0, tabelas_1.emFaixas)([5000, 0.02], [50000, 0.03], [100000, 0.04], [200000, 0.05], [Infinity, 0.06]),
+    ressalvas: [TOTALIDADE_DOS_BENS, ...ressalvas],
+    artigos: 'art. 13, I',
+});
+const doacao = (ressalvas = []) => ({
+    metodo: 'SOBRE_O_TOTAL',
+    emUnidadeFiscal: true,
+    faixas: (0, tabelas_1.emFaixas)([5000, 0.02], [50000, 0.03], [Infinity, 0.04]),
+    ressalvas,
+    artigos: 'art. 13, II',
+});
 exports.AP = {
     tabelas: [
         {
@@ -14,24 +46,16 @@ exports.AP = {
             doacao: (0, tabelas_1.aliquotaUnica)(0.03, 'art. 78'),
         },
         {
+            ...LEI_3149,
             desde: '2025-01-01',
-            norma: 'Lei/AP nº 3.149/2024',
-            url: 'https://elegis.al.ap.leg.br/portal/proposicao/91327/texto-integral',
-            fonte: 'OFICIAL',
-            consultadaEm: '2026-12-30',
-            causaMortis: {
-                metodo: 'SOBRE_O_TOTAL',
-                emUnidadeFiscal: true,
-                faixas: (0, tabelas_1.emFaixas)([5000, 0.02], [50000, 0.03], [100000, 0.04], [200000, 0.05], [Infinity, 0.06]),
-                artigos: 'art. 13, I',
-            },
-            doacao: {
-                metodo: 'SOBRE_O_TOTAL',
-                emUnidadeFiscal: true,
-                faixas: (0, tabelas_1.emFaixas)([5000, 0.02], [50000, 0.03], [Infinity, 0.04]),
-                artigos: 'art. 13, II',
-            },
-            emRevisao: 'as faixas são em UPF/AP, e nenhum ato oficial com o valor dela em reais foi localizado. Sem esse valor o imposto não pode ser calculado',
+            causaMortis: heranca([altaAntesDos90Dias(100000)]),
+            doacao: doacao([altaAntesDos90Dias(50000)]),
+        },
+        {
+            ...LEI_3149,
+            desde: '2025-03-20',
+            causaMortis: heranca(),
+            doacao: doacao(),
         },
     ],
     dividas: { abate: true, fonte: 'Lei/AP nº 3.149/2024, art. 8º, § 6º, e Decreto nº 5.541/2025, art. 11, § 6º' },
