@@ -25,7 +25,8 @@ const getAssetGrossValue = (asset, basis) => {
         if (typeof stateValue === 'number')
             return stateValue;
     }
-    return asset.marketValue || 0;
+    // Bem salvo só com a avaliação do ITCD: usa-se ela, em vez de o bem sumir do monte com valor zero.
+    return asset.marketValue || getStateAssessedValue(asset) || 0;
 };
 exports.getAssetGrossValue = getAssetGrossValue;
 /** Valor do bem na base escolhida, aplicado o percentual de titularidade (ausente = 100%). */

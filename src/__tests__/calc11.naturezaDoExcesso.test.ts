@@ -141,3 +141,26 @@ describe('CALC-13 — quotas testamentárias por base', () => {
         expect(valorDe(r)).toBe(1_000_000);
     });
 });
+
+describe('CALC-14 — bem só com avaliação do ITCD e dívida de bem fora da partilha oficial', () => {
+    const calcular = (assets: ReturnType<typeof bem>[], liabilities: unknown[] = [], filtroDeBens: 'TODOS' | 'PARTILHA_OFICIAL' = 'TODOS') =>
+        calculatePartition({ ...caso({ heirs: [filho('a')], assets, liabilities: liabilities as never }), visao: { filtroDeBens } });
+
+    it('na base de mercado, o bem sem valor de mercado entra pela avaliação do ITCD', () => {
+        const semMercado = bem('casa', 0, { otherDetails: { stateAssessedValue: 300_000 } });
+        expect(calcular([semMercado]).totalAssets).toBe(300_000);
+    });
+
+    it('a dívida vinculada sai junto com o bem, na proporção do vínculo', () => {
+        const bens = [bem('dentro', 500_000), bem('fora', 300_000, { includeInOfficial: false } as never)];
+        const divida = (assetLinks: Array<{ assetId: string; deductedValue: number }>) => [
+            { id: 'd', value: 100_000, origin: 'PARTICULAR', partitionTreatment: 'BEM_VINCULADO', assetLinks },
+        ];
+        const soDoBemFora = divida([{ assetId: 'fora', deductedValue: 100_000 }]);
+        const dosDois = divida([{ assetId: 'dentro', deductedValue: 60_000 }, { assetId: 'fora', deductedValue: 40_000 }]);
+        const totais = (r: ReturnType<typeof calcular>) => [r.totalLiabilities, r.netEstate];
+        expect(totais(calcular(bens, soDoBemFora, 'PARTILHA_OFICIAL'))).toEqual([0, 500_000]);
+        expect(totais(calcular(bens, dosDois, 'PARTILHA_OFICIAL'))).toEqual([60_000, 440_000]);
+        expect(totais(calcular(bens, dosDois))).toEqual([100_000, 700_000]);
+    });
+});

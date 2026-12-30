@@ -194,9 +194,18 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
     // CALC-08: valor de cada bem já em centavos (a titularidade parcial gera fração de centavo).
     const getAssetValue = (asset: PartitionAssetInput) => roundMoney(getAssetEffectiveValue(asset, valuationBasis));
 
+    // A dívida vinculada acompanha o bem: a parte que cabe a um bem fora da partilha oficial sai com ele.
+    const idsForaDaPartilha = new Set(bensForaDaPartilha.map(a => a.id));
+    const semVinculosDeFora = (l: ReturnType<typeof normalizeLiability>) => {
+        if (l.partitionTreatment !== 'BEM_VINCULADO') return [l];
+        const assetLinks = l.assetLinks.filter(link => !idsForaDaPartilha.has(link.assetId));
+        if (assetLinks.length === l.assetLinks.length) return [l];
+        return assetLinks.length > 0 ? [{ ...l, assetLinks, value: somaReais(assetLinks.map(link => link.deductedValue)) }] : [];
+    };
     const normalizedLiabilities = porId(data.liabilities ?? [])
         .map(l => ({ ...l, assetLinks: l.assetLinks ? [...l.assetLinks].sort((a, b) => (a.assetId < b.assetId ? -1 : a.assetId > b.assetId ? 1 : 0)) : l.assetLinks }))
-        .map(normalizeLiability);
+        .map(normalizeLiability)
+        .flatMap(semVinculosDeFora);
     const estateSettlementLiabilities = normalizedLiabilities.filter(l => l.partitionTreatment === 'ESPOLIO');
     const assumedHeirLiabilities = normalizedLiabilities.filter(l => l.partitionTreatment === 'HERDEIRO_TORNA');
     const assumedHeirDebts = buildAssumedHeirDebts(normalizedLiabilities);
