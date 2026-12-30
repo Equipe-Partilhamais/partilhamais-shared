@@ -1,31 +1,46 @@
+import { aliquotaUnica, emFaixas, LeiItcdUf } from '../tabelas';
 
-import { ItcdStrategy, ItcdStrategyParams, ItcdResult } from '../types';
+const LC_373 = { fonte: 'OFICIAL', consultadaEm: '2026-12-30' } as const;
 
-// DIVERGÊNCIA CONHECIDA, NÃO CORRIGIDA NESTA PASSAGEM. Os 4% fixos abaixo não têm base legal:
-// a LC Estadual/AC nº 373, de 11/12/2020, art. 29 (causa mortis) e art. 30 (doação) trazem
-// tabelas progressivas — 4/5/6/7% sobre o que exceder R$ 50.000/1,5M/2,5M/3,5M na causa mortis
-// e 2/4/6/8% em R$ 25.000/100.000/200.000 na doação. Fonte: https://sefaz.ac.gov.br/2021/?p=5118
-//
-// Não implementado de propósito, por dois bloqueios que o texto da lei não resolve:
-// 1) o método é contraditório dentro do próprio art. 29 — os incisos falam em "sobre o valor
-//    que exceder" (marginal), mas o parágrafo único manda, na sobrepartilha, aplicar "a
-//    alíquota correspondente ao total do monte-mor" (alíquota única). A diferença de imposto
-//    acima de R$ 1.500.000 é grande e depende de parecer/decreto regulamentador;
-// 2) o inciso V (8% a colaterais) é alíquota por GRAU DE PARENTESCO, não degrau de valor, e o
-//    motor não recebe esse dado — codificá-lo como quinta faixa superfaturaria a guia.
-// Codificar qualquer das duas leituras sem decisão do escritório troca um erro conhecido por
-// um erro assinado. Ver PROPOSTAS-CONFERENCIA (AC) antes de mexer.
-export const ACStrategy: ItcdStrategy = {
-    calculate({ baseValue }: ItcdStrategyParams): ItcdResult {
-        const safeBaseValue = baseValue || 0;
-        const tax = safeBaseValue * 0.04;
-
-        return {
-            taxAmount: tax,
-            effectiveRate: 0.04,
-            legalText: 'ITCD/AC — alíquota de referência de 4%. Tabela estadual não homologada nesta versão.',
-            originalTaxAmount: tax,
-            discountValue: 0
-        };
-    }
+export const AC: LeiItcdUf = {
+    tabelas: [
+        {
+            ...LC_373,
+            desde: '2014-01-01',
+            norma: 'Lei Complementar/AC nº 271/2013',
+            url: 'https://sefaz.ac.gov.br/2021/?p=12300',
+            causaMortis: aliquotaUnica(0.04, 'art. 14'),
+            doacao: aliquotaUnica(0.02, 'art. 15'),
+        },
+        {
+            ...LC_373,
+            desde: '2021-03-14',
+            norma: 'Lei Complementar/AC nº 373/2020',
+            url: 'https://sefaz.ac.gov.br/2021/?p=5118',
+            causaMortis: {
+                metodo: 'FAIXA_A_FAIXA',
+                faixas: emFaixas([50_000, 0], [1_500_000, 0.04], [2_500_000, 0.05], [3_500_000, 0.06], [Infinity, 0.07]),
+                faixaPor: 'TOTAL',
+                isencao: { limite: 50_000, medidaPor: 'TOTAL', efeito: 'SO_ATE_O_LIMITE', artigo: 'art. 4º, II' },
+                aliquotaColateral: 0.08,
+                ressalvas: [
+                    {
+                        comVariosBeneficiarios: true,
+                        texto:
+                            'a Portaria SEFAZ/AC nº 338/2025, art. 24, §§ 1º e 2º, mede a faixa pelo patrimônio transmitido, e o cálculo a segue. ' +
+                            'A Lei Complementar nº 373/2020, art. 6º, § 2º, trata cada herdeiro como um fato gerador; medida pelo quinhão, a faixa daria imposto menor.',
+                    },
+                ],
+                artigos: 'art. 29',
+            },
+            doacao: {
+                metodo: 'FAIXA_A_FAIXA',
+                faixas: emFaixas([25_000, 0.02], [100_000, 0.04], [200_000, 0.06], [Infinity, 0.08]),
+                artigos: 'art. 30',
+            },
+        },
+    ],
+    dividas: { abate: true, fonte: 'Lei Complementar/AC nº 373/2020, art. 21, § 4º' },
+    fonteQuinhao: 'Lei Complementar/AC nº 373/2020, art. 6º, § 2º',
+    naoAplicado: ['Isenção do único imóvel do monte, de até R$ 250.000,00 (art. 4º, I).'],
 };

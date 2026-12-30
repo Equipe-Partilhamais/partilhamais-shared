@@ -1,26 +1,46 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.TOStrategy = void 0;
-const utils_1 = require("../utils");
-exports.TOStrategy = {
-    calculate({ baseValue }) {
-        const safeBaseValue = baseValue || 0;
-        // Progressivo por enquadramento (Faixas estimadas)
-        const { totalTax, memory } = (0, utils_1.calculateSimpleProgressiveTax)(safeBaseValue, [
-            { limit: 100000, rate: 0.02 }, // Inicial
-            { limit: 400000, rate: 0.04 }, // Intermediária
-            { limit: 800000, rate: 0.06 }, // Superior
-            { limit: Infinity, rate: 0.08 } // Máxima
-        ]);
-        return {
-            taxAmount: totalTax,
-            effectiveRate: safeBaseValue > 0 ? totalTax / safeBaseValue : 0,
-            // CALC-06: o commit 0499321 registrou estas faixas como divergentes da lei do TO, sem
-            // corrigi-las. As alíquotas ficam; o texto deixa de sugerir que há norma por trás delas.
-            legalText: 'ITCD/TO — progressivo por enquadramento (2%, 4%, 6%, 8%), sem norma estadual citada. Divergência conhecida: a pesquisa registrada no commit 0499321 apontou que estas faixas não são as da lei do TO.',
-            originalTaxAmount: totalTax,
-            discountValue: 0,
-            calculationMemory: memory
-        };
-    }
+exports.TO = void 0;
+const tabelas_1 = require("../tabelas");
+const faixas = (0, tabelas_1.emFaixas)([25000, 0], [100000, 0.02], [500000, 0.04], [2000000, 0.06], [Infinity, 0.08]);
+exports.TO = {
+    tabelas: [
+        {
+            desde: '2016-01-01',
+            norma: 'Lei/TO nº 1.287/2001, redação da Lei nº 3.019/2015',
+            url: 'https://www.al.to.leg.br/arquivo/68306',
+            fonte: 'OFICIAL',
+            consultadaEm: '2026-12-30',
+            causaMortis: {
+                metodo: 'SOBRE_O_TOTAL',
+                faixas,
+                isencao: { limite: 25000, medidaPor: 'QUINHAO', efeito: 'SO_ATE_O_LIMITE', artigo: 'art. 55, I' },
+                ressalvas: [
+                    {
+                        comVariosBeneficiarios: true,
+                        acimaDe: 100000,
+                        texto: 'o art. 61, § 1º, escolhe a alíquota pelo "valor total dos bens e direitos tributáveis por este Estado", sem dizer se é o do quinhão ou o da herança. ' +
+                            'O cálculo usa o quinhão; pela herança inteira, o imposto seria maior.',
+                    },
+                ],
+                artigos: 'art. 61',
+            },
+            doacao: {
+                metodo: 'SOBRE_O_TOTAL',
+                faixas,
+                isencao: { limite: 1000, medidaPor: 'QUINHAO', efeito: 'SO_ATE_O_LIMITE', artigo: 'art. 55, IV' },
+                ressalvas: [
+                    {
+                        sobreValorIsento: true,
+                        acimaDe: 1000,
+                        ate: 25000,
+                        texto: 'a doação acima de R$ 1.000,00 e até R$ 25.000,00 não é isenta (art. 55, IV), mas o art. 61 não lhe dá alíquota. O cálculo não cobra imposto.',
+                    },
+                ],
+                artigos: 'art. 61',
+            },
+        },
+    ],
+    dividas: { abate: true, fonte: 'Lei/TO nº 1.287/2001, art. 60, § 9º' },
+    naoAplicado: ['Soma das doações entre as mesmas pessoas em cinco anos (art. 60, § 8º).'],
 };

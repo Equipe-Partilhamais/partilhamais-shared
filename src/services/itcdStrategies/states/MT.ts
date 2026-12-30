@@ -1,52 +1,35 @@
+import { emFaixas, LeiItcdUf } from '../tabelas';
 
-import { ItcdStrategy, ItcdStrategyParams, ItcdResult } from '../types';
-import { calculateSimpleProgressiveTax, buildConversionStep } from '../utils';
-import { fiscalUnitsApi } from '../../fiscalUnitsApi';
-
-export const MTStrategy: ItcdStrategy = {
-    calculate({ baseValue, deathDate }: ItcdStrategyParams): ItcdResult {
-        const safeBaseValue = baseValue || 0;
-
-        // Valor da UPF vigente na data do fato gerador
-        const unit = fiscalUnitsApi.requireUnit('MT', { id: 'UPF_MT', name: 'UPF/MT', value: 239.51 }, deathDate);
-
-        // Converter valor para UPF
-        const valueInUpf = safeBaseValue / unit.value;
-
-        // Tabela Progressiva NÃO Cumulativa (Lei nº 7.850/2002) - Faixas em UPF
-        const { totalTax: taxInUpf, memory } = calculateSimpleProgressiveTax(valueInUpf, [
-            { limit: 1500, rate: 0.00 }, // Isento até 1.500 UPF
-            { limit: 4000, rate: 0.02 },
-            { limit: 8000, rate: 0.04 },
-            { limit: 16000, rate: 0.06 },
-            { limit: Infinity, rate: 0.08 }
-        ], { name: unit.name, value: unit.value, vigenciaInicio: unit.vigenciaInicio });
-
-        // Reconverte imposto para Reais
-        const totalTaxReais = taxInUpf * unit.value;
-
-        const conversionStep = buildConversionStep(
-            `Conversão para ${unit.name}`,
-            safeBaseValue,
-            valueInUpf,
-            { name: unit.name, value: unit.value, vigenciaInicio: unit.vigenciaInicio }
-        );
-
-        return {
-            taxAmount: totalTaxReais,
-            effectiveRate: safeBaseValue > 0 ? totalTaxReais / safeBaseValue : 0,
-            legalText: `Lei nº 7.850/2002. Base convertida em ${unit.name} (R$ ${unit.value.toFixed(2)}).`,
-            originalTaxAmount: totalTaxReais,
-            discountValue: 0,
-            calculationMemory: [conversionStep, ...memory],
-            fiscalUnitUsed: {
-                name: unit.name,
-                value: unit.value,
-                vigenciaInicio: unit.vigenciaInicio,
-                source: unit.source,
-                outdated: unit.outdated,
-                conferida: unit.conferida,
+export const MT: LeiItcdUf = {
+    tabelas: [
+        {
+            // O compilado da SEFAZ-MT exige captcha: a tabela foi lida no Diário Oficial que a publicou.
+            desde: '2017-04-01',
+            norma: 'Lei/MT nº 7.850/2002, redação da Lei nº 10.488/2016',
+            url: 'https://www.iomat.mt.gov.br/portal/edicoes/download/14711',
+            fonte: 'OFICIAL',
+            consultadaEm: '2026-12-30',
+            causaMortis: {
+                metodo: 'FAIXA_A_FAIXA',
+                emUnidadeFiscal: true,
+                faixas: emFaixas([1_500, 0], [4_000, 0.02], [8_000, 0.04], [16_000, 0.06], [Infinity, 0.08]),
+                artigos: 'arts. 6º, I, "a", e 19, I e §§ 3º e 4º',
             },
-        };
-    }
+            doacao: {
+                metodo: 'FAIXA_A_FAIXA',
+                emUnidadeFiscal: true,
+                faixas: emFaixas([500, 0], [1_000, 0.02], [4_000, 0.04], [10_000, 0.06], [Infinity, 0.08]),
+                artigos: 'arts. 6º, II, "a", e 19, II e §§ 3º e 4º',
+            },
+        },
+    ],
+    dividas: {
+        abate: 'controvertido',
+        fonte: 'a Lei/MT nº 10.488/2016, art. 4º, revogou a proibição de abater dívidas, e a Lei nº 7.850/2002 não passou a mandar abater',
+    },
+    fonteQuinhao: 'Lei/MT nº 7.850/2002, art. 19, I',
+    naoAplicado: [
+        'Dispensa do imposto menor que 1 UPF/MT (art. 19, § 6º).',
+        'Soma das doações entre as mesmas pessoas no ano civil (art. 19, § 5º).',
+    ],
 };

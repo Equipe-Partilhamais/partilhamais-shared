@@ -1,19 +1,26 @@
+import { aliquotaUnica, LeiItcdUf } from '../tabelas';
 
-import { ItcdStrategy, ItcdStrategyParams, ItcdResult } from '../types';
-
-export const ESStrategy: ItcdStrategy = {
-    calculate({ baseValue }: ItcdStrategyParams): ItcdResult {
-        const safeBaseValue = baseValue || 0;
-        
-        // ES é alíquota fixa de 4%
-        const tax = safeBaseValue * 0.04;
-
-        return {
-            taxAmount: tax,
-            effectiveRate: 0.04,
-            legalText: 'Lei Estadual 10.011/2013 (Alterou a Lei 4.215/1989). Regulamentado pelo Decreto 3469-R/2013.',
-            originalTaxAmount: tax,
-            discountValue: 0
-        };
-    }
+export const ES: LeiItcdUf = {
+    tabelas: [
+        {
+            desde: '2014-01-01',
+            norma: 'Lei/ES nº 10.011/2013',
+            url: 'https://www3.al.es.gov.br/Arquivo/Documents/legislacao/html/LEI100112013.html',
+            fonte: 'OFICIAL',
+            consultadaEm: '2026-12-30',
+            causaMortis: aliquotaUnica(0.04, 'art. 12'),
+            doacao: {
+                ...aliquotaUnica(0.04, 'art. 12'),
+                isencao: { limite: 5_000, emUnidadeFiscal: true, medidaPor: 'QUINHAO', efeito: 'SO_ATE_O_LIMITE', artigo: 'art. 7º, II, "d"' },
+            },
+        },
+    ],
+    dividas: { abate: 'controvertido', fonte: 'Lei/ES nº 10.011/2013 e Decreto nº 3.469-R: não mandam abater nem proíbem' },
+    fonteQuinhao: 'Lei/ES nº 10.011/2013, art. 2º, § 1º',
+    naoAplicado: [
+        'Dedução de até 10.000 VRTE em depósitos e aplicações financeiras herdados (art. 7º, I, "d", e § 1º).',
+        'Dedução de até 200.000 VRTE do imóvel de moradia do herdeiro sem outro imóvel (art. 7º, I, "a", e § 1º).',
+        'Dispensa do imposto menor que 5 VRTE (art. 7º).',
+        'Soma das doações entre as mesmas pessoas no ano civil (art. 10, § 6º).',
+    ],
 };

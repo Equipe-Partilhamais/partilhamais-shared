@@ -1,118 +1,99 @@
 import { describe, expect, it } from 'vitest';
-import { calculateItcdForState } from '../services/itcdStrategies';
-import { classifyItcdWarning } from '../services/itcdStrategies/warnings';
-import { PERFIL_ITCD_UF, SituacaoTabelaItcd } from '../services/itcdStrategies/perfilUf';
+import { calculateItcdForState, getPerfilItcdUf, LEIS_ITCD } from '../services/itcdStrategies';
 import { calculatePartition } from '../services/partilha/motor';
 import { UF } from '../types';
 import { bem, caso, conta, filho } from './caracterizacao/cenarios';
 
-// CALC-06 (Alta): o sistema exibia fundamento legal FALSO ("Legislação Estadual SE. Alíquota
-// única de 8%."; RN "Alíquota única de 3%") e a MESMA ressalva para as 27 UFs — RS, pesquisada
-// em fonte primária, e SE, sabidamente errada, saíam com o mesmo texto. O advogado não tinha
-// como distinguir uma da outra: um erro visível trocado por um invisível.
+// CALC-06: o sistema exibia a mesma ressalva para as 27 UFs, e o advogado não distinguia a tabela lida
+// na lei da tabela com problema. Agora só trava a UF em revisão, e o aviso diz por quê.
 
-const SETTINGS = { applyInventoryDiscount: false };
 const OBITO = '2026-01-01';
-const itcd = (uf: UF) => calculateItcdForState(uf, 1_000_000, SETTINGS, OBITO, 'CAUSA_MORTIS');
+const itcd = (uf: UF) => calculateItcdForState(uf, 1_000_000, { applyInventoryDiscount: false }, OBITO, 'CAUSA_MORTIS');
 
-describe('CALC-06 — situação de cada tabela, derivada do que o repositório registra', () => {
-    it.each<[SituacaoTabelaItcd, UF[]]>([
-        // Comentário de divergência no arquivo da UF, mensagem do commit 0499321 ou auditoria (RN).
-        ['DIVERGENCIA_CONHECIDA', ['AC', 'PA', 'RN', 'SE', 'TO']],
-        // Arquivo da UF registra norma, artigo, data e endereço da consulta.
-        ['PESQUISADA', ['AL', 'BA', 'CE', 'GO', 'PB', 'RS']],
-        // Faixas declaradas estimadas ou sem norma citada.
-        ['FAIXAS_ESTIMADAS', ['AM', 'AP', 'DF', 'RO']],
-    ])('%s: %j', (situacao, ufs) => {
-        const obtidas = (Object.keys(PERFIL_ITCD_UF) as UF[]).filter(uf => PERFIL_ITCD_UF[uf].situacaoTabela === situacao).sort();
-        expect(obtidas).toEqual(ufs);
+describe('CALC-06 — situação da tabela no resultado do ITCD', () => {
+    it('tabela lida na lei: cita a norma, não avisa e diz que falta a assinatura', () => {
+        const saoPaulo = itcd('SP');
+        expect(saoPaulo.situacaoTabela).toBe('PESQUISADA');
+        expect(saoPaulo.legalText).toContain('10.705/2000');
+        expect(saoPaulo.warningMessage).toBeUndefined();
+        expect(saoPaulo.pendenciaHomologacao).toContain('Falta a conferência assinada');
     });
 
-    it('as demais 12 UFs são de REFERÊNCIA, e toda situação diz de onde saiu', () => {
-        const referencia = (Object.keys(PERFIL_ITCD_UF) as UF[]).filter(uf => PERFIL_ITCD_UF[uf].situacaoTabela === 'REFERENCIA');
-        expect(referencia).toHaveLength(12);
-        Object.values(PERFIL_ITCD_UF).forEach(p => expect(p.fonteSituacao.length).toBeGreaterThan(10));
+    it('tabela em revisão: o aviso e a pendência dizem o motivo', () => {
+        const amazonas = itcd('AM');
+        expect(amazonas.situacaoTabela).toBe('EM_REVISAO');
+        expect(amazonas.warningMessage).toContain('está em revisão');
+        expect(amazonas.warningMessage).toContain('faixa de isenção');
+        expect(amazonas.pendenciaHomologacao).toContain('Em revisão');
     });
 
-    it('o resultado do ITCD carrega a situação', () => {
-        expect(itcd('SE').situacaoTabela).toBe('DIVERGENCIA_CONHECIDA');
-        expect(itcd('RS').situacaoTabela).toBe('PESQUISADA');
-        expect(itcd('AM').situacaoTabela).toBe('FAIXAS_ESTIMADAS');
-        expect(itcd('SP').situacaoTabela).toBe('REFERENCIA');
-    });
-});
-
-describe('CALC-06 — SE e RN não exibem mais "alíquota única"', () => {
-    it.each<UF>(['SE', 'RN'])('%s: texto legal sem "alíquota única" e aviso de divergência conhecida', uf => {
-        const r = itcd(uf);
-        expect(r.legalText.toLowerCase()).not.toContain('alíquota única de');
-        expect(r.legalText).toContain('ivergência conhecida');
-        expect(r.warningMessage).toContain('DIVERGÊNCIA CONHECIDA');
-        expect(r.pendenciaHomologacao).toContain('diverge');
-    });
-
-    it('as alíquotas não mudaram (só o texto): SE 8%, RN 3%, TO e AM como estavam', () => {
-        expect(itcd('SE').taxAmount).toBeCloseTo(80_000, 2);
-        expect(itcd('RN').taxAmount).toBeCloseTo(30_000, 2);
-        expect(itcd('TO').taxAmount).toBeCloseTo(80_000, 2);
-        expect(itcd('AM').taxAmount).toBeCloseTo(40_000, 2);
-    });
-
-    it('TO e AM: texto legal sem norma inventada e situação própria no aviso', () => {
-        expect(itcd('TO').legalText).not.toMatch(/Lei (Estadual )?n?º?\s*\d/);
-        expect(itcd('AM').legalText).not.toMatch(/Lei (Estadual )?n?º?\s*\d/);
-        expect(itcd('TO').warningMessage).toContain('DIVERGÊNCIA CONHECIDA');
-        expect(itcd('AM').warningMessage).toContain('sem fonte legal registrada');
-    });
-});
-
-describe('CALC-06 — aviso específico por situação (não mais o mesmo para as 27 UFs)', () => {
-    it('RS (pesquisada) e SE (divergente) saem com ressalvas diferentes, ambas de tabela não homologada', () => {
-        const rs = itcd('RS');
-        const se = itcd('SE');
-        expect(rs.warningMessage).toContain('pesquisadas na lei estadual');
-        expect(rs.warningMessage).not.toContain('DIVERGÊNCIA');
-        expect(classifyItcdWarning(rs.warningMessage)).toContain('TABELA_NAO_HOMOLOGADA');
-        expect(classifyItcdWarning(se.warningMessage)).toContain('TABELA_NAO_HOMOLOGADA');
-        expect(rs.pendenciaHomologacao).not.toEqual(se.pendenciaHomologacao);
-    });
-
-    it('as quatro situações produzem quatro textos distintos', () => {
-        const textos = new Set((['SE', 'RS', 'AM', 'SP'] as UF[]).map(uf => itcd(uf).warningMessage!.replace(new RegExp(uf, 'g'), 'UF')));
-        expect(textos.size).toBe(4);
+    it('toda UF informa norma, data da leitura e endereço', () => {
+        (Object.keys(LEIS_ITCD) as UF[]).forEach(uf => {
+            expect(getPerfilItcdUf(uf).fonteSituacao, uf).toMatch(/nº .*lida em \d{2}\/\d{2}\/\d{4}.*https?:/);
+        });
     });
 });
 
 describe('CALC-06 — no resultado da partilha (tela e DOCX) e na minuta', () => {
-    it('UF com divergência conhecida: aviso estruturado e a minuta exige confirmação explícita', () => {
-        const r = calculatePartition(caso({ heirs: [filho('f1'), filho('f2')], assets: [bem('imovel', 1_000_000, { state: 'SE' })] }));
-        const se = r.itcdBreakdown.find(i => i.state === 'SE')!;
-        expect(se.situacaoTabela).toBe('DIVERGENCIA_CONHECIDA');
-
-        const aviso = r.avisos.find(a => a.codigo === 'TABELA_DIVERGENCIA_CONHECIDA')!;
-        expect(aviso).toEqual(expect.objectContaining({ categoria: 'TABELA_NAO_HOMOLOGADA', gravidade: 'EXIGE_CONFIRMACAO', ufs: ['SE'] }));
-        expect(r.minuta.exigeConfirmacao).toBe(true);
-        expect(r.minuta.motivos.map(m => m.codigo)).toContain('TABELA_DIVERGENCIA_CONHECIDA');
+    it('UF em revisão: aviso estruturado e a minuta exige confirmação', () => {
+        const resultado = calculatePartition(caso({ heirs: [filho('f1'), filho('f2')], assets: [bem('imovel', 3_000_000, { state: 'AM' })] }));
+        expect(resultado.itcdBreakdown[0].situacaoTabela).toBe('EM_REVISAO');
+        expect(resultado.avisos.find(aviso => aviso.codigo === 'TABELA_EM_REVISAO')).toEqual(
+            expect.objectContaining({ categoria: 'TABELA_NAO_HOMOLOGADA', gravidade: 'EXIGE_CONFIRMACAO', ufs: ['AM'] })
+        );
+        expect(resultado.minuta.motivos.map(motivo => motivo.codigo)).toContain('TABELA_EM_REVISAO');
     });
 
-    it('UF de referência: aviso específico, sem travar a minuta', () => {
-        const r = calculatePartition(caso({ heirs: [filho('f1')], assets: [bem('imovel', 1_000_000)] }));
-        expect(r.itcdBreakdown[0].situacaoTabela).toBe('REFERENCIA');
-        expect(r.avisos).toEqual(expect.arrayContaining([expect.objectContaining({ codigo: 'TABELA_REFERENCIA', gravidade: 'ATENCAO', ufs: ['SP'] })]));
-        expect(r.minuta.exigeConfirmacao).toBe(false);
+    it('UF lida na lei e sem assinatura: aviso informativo, sem travar a minuta', () => {
+        const resultado = calculatePartition(caso({ heirs: [filho('f1')], assets: [bem('imovel', 1_000_000)] }));
+        expect(resultado.avisos).toEqual(
+            expect.arrayContaining([expect.objectContaining({ codigo: 'TABELA_PESQUISADA_NAO_CONFERIDA', gravidade: 'INFORMATIVO', ufs: ['SP'] })])
+        );
+        expect(resultado.minuta.exigeConfirmacao).toBe(false);
     });
 
-    it('a doação por excesso de quinhão em UF divergente também trava a minuta', () => {
-        const r = calculatePartition(
+    it('AP sem UPF: imposto indeterminado, e não R$ 0,00 com cara de isenção', () => {
+        const resultado = calculatePartition(caso({ heirs: [filho('f1')], assets: [bem('imovel', 1_000_000, { state: 'AP' })] }));
+        expect(resultado.itcdBreakdown[0]).toEqual(expect.objectContaining({ calculoIndeterminado: true, semUnidadeFiscal: true }));
+        expect(resultado.itcdIndeterminado).toBe(true);
+        expect(resultado.minuta.exigeConfirmacao).toBe(true);
+    });
+
+    it('a doação por excesso de quinhão em UF em revisão também trava a minuta', () => {
+        const resultado = calculatePartition(
             caso({
                 settings: { excessTreatment: 'GIFT' },
                 deceased: { lastResidenceState: 'MG' },
-                heirs: [filho('c1', { residenceState: 'MG' }), filho('c2', { residenceState: 'SE' })],
-                assets: [conta('conta', 200_000, { assignments: [{ personId: 'c1', percentage: 100, value: 200_000 }] })],
+                heirs: [filho('c1', { residenceState: 'MG' }), filho('c2', { residenceState: 'AM' })],
+                assets: [conta('conta', 400_000, { assignments: [{ personId: 'c1', percentage: 100, value: 400_000 }] })],
             })
         );
-        const evento = r.donationBreakdown.find(e => e.donorState === 'SE')!;
-        expect(evento.situacaoTabela).toBe('DIVERGENCIA_CONHECIDA');
-        expect(r.minuta.motivos.find(m => m.codigo === 'TABELA_DIVERGENCIA_CONHECIDA')?.ufs).toEqual(['SE']);
+        expect(resultado.donationBreakdown.find(evento => evento.donorState === 'AM')!.situacaoTabela).toBe('EM_REVISAO');
+        expect(resultado.minuta.motivos.find(motivo => motivo.codigo === 'TABELA_EM_REVISAO')?.ufs).toEqual(['AM']);
+    });
+
+    it.each([
+        ['CE', 'sem Ufirce de 2027', 'INDICE_FISCAL_FORA_DA_VIGENCIA'],
+        ['AP', 'sem UPF/AP', 'TABELA_EM_REVISAO'],
+    ])('doação em %s %s: o total sai como indeterminado', (residenceState, _motivo, codigo) => {
+        const resultado = calculatePartition(
+            caso({
+                settings: { excessTreatment: 'GIFT' },
+                deceased: { deathDate: '2027-04-10', lastResidenceState: 'MG' },
+                heirs: [filho('c1', { residenceState: 'MG' }), filho('c2', { residenceState })],
+                assets: [conta('conta', 400_000, { assignments: [{ personId: 'c1', percentage: 100, value: 400_000 }] })],
+            })
+        );
+        expect(resultado.donationBreakdown[0]).toEqual(expect.objectContaining({ calculoIndeterminado: true, semUnidadeFiscal: true }));
+        expect(resultado.itcdIndeterminado).toBe(true);
+        expect(resultado.minuta.motivos.map(motivo => motivo.codigo)).toContain(codigo);
+    });
+
+    it('o parentesco e o total da herança chegam à tabela (AC)', () => {
+        const herdeiro = (id: string, type: string) => ({ id, name: id, type, ...(type === 'COLATERAL' ? { subtype: 'IRMAO' } : { subtype: 'FILHO' }) });
+        const acre = (type: string) =>
+            calculatePartition(caso({ heirs: [herdeiro('h1', type), herdeiro('h2', type)], assets: [bem('imovel', 2_000_000, { state: 'AC' })] })).taxAmount;
+        expect(acre('DESCENDENTE')).toBe(83_000);
+        expect(acre('COLATERAL')).toBe(160_000);
     });
 });

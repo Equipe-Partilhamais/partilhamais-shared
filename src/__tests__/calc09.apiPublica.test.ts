@@ -19,7 +19,7 @@ describe('CALC-09 — API pública do motor único', () => {
             'normalizeLiability',
             'calcularItcdDaUf',
             'arredondarResultadoItcd',
-            'PERFIL_ITCD_UF',
+            'LEIS_ITCD',
             'getPerfilItcdUf',
             'toCents',
             'distributeCents',

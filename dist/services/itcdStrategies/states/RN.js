@@ -1,23 +1,27 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.RNStrategy = void 0;
-// DIVERGÊNCIA CONHECIDA, NÃO CORRIGIDA. O código cobra 3% fixo, com o texto "Alíquota única de
-// 3%" — que a auditoria de 17/11/2026 (cartão CALC-06) apontou como falso: segundo ela, a
-// Lei/RN nº 9.993/2015 tem tabela MARGINAL de 3%, 4%, 5% e 6% (em R$ 4 milhões, cerca de
-// R$ 195.000 contra os R$ 120.000 daqui — subcobrança). A fonte da auditoria é SECUNDÁRIA:
-// a lei não foi lida em fonte primária e as faixas não foram transcritas, por isso a alíquota
-// NÃO foi trocada. O texto legal deixou de afirmar a alíquota única, e a UF está registrada
-// como DIVERGENCIA_CONHECIDA em `perfilUf.ts` (a minuta exige confirmação explícita).
-exports.RNStrategy = {
-    calculate({ baseValue }) {
-        const safeBaseValue = baseValue || 0;
-        const tax = safeBaseValue * 0.03;
-        return {
-            taxAmount: tax,
-            effectiveRate: 0.03,
-            legalText: 'ITCD/RN — 3% aplicados como alíquota de referência, sem tabela estadual conferida. Divergência conhecida (auditoria de 17/11/2026, fonte secundária): a Lei/RN nº 9.993/2015 teria tabela progressiva de 3% a 6%.',
-            originalTaxAmount: tax,
-            discountValue: 0
-        };
-    }
+exports.RN = void 0;
+const tabelas_1 = require("../tabelas");
+const LEI_5887 = {
+    url: 'https://www.sefaz.rn.gov.br/documentos/Impostos/Legisla%C3%A7%C3%A3o/ITCD/Leis/',
+    fonte: 'OFICIAL',
+    consultadaEm: '2026-12-30',
+};
+const regraAte2015 = (0, tabelas_1.aliquotaUnica)(0.03, 'art. 7º');
+const regraDesde2016 = {
+    metodo: 'FAIXA_A_FAIXA',
+    faixas: (0, tabelas_1.emFaixas)([500000, 0.03], [1000000, 0.04], [3000000, 0.05], [Infinity, 0.06]),
+    artigos: 'art. 7º',
+};
+exports.RN = {
+    tabelas: [
+        { ...LEI_5887, desde: '2007-09-29', norma: 'Lei/RN nº 5.887/1989, redação da Lei nº 9.003/2007', causaMortis: regraAte2015, doacao: regraAte2015 },
+        { ...LEI_5887, desde: '2016-01-28', norma: 'Lei/RN nº 5.887/1989, redação da Lei nº 9.993/2015', causaMortis: regraDesde2016, doacao: regraDesde2016 },
+    ],
+    dividas: { abate: true, fonte: 'Lei/RN nº 5.887/1989, art. 10' },
+    fonteQuinhao: 'Lei/RN nº 5.887/1989, art. 1º, § 4º',
+    naoAplicado: [
+        'Isenções de moradia, do módulo rural e do beneficiário da justiça gratuita (art. 3º e Lei nº 8.371/2003).',
+        'Desde março de 2027, soma das antecipações de herança no mesmo ano (Lei nº 12.963/2026).',
+    ],
 };

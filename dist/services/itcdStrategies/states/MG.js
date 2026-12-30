@@ -1,10 +1,37 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.MGStrategy = void 0;
+exports.calcularMG = exports.MG = void 0;
+const formatters_1 = require("../../../utils/formatters");
 const fiscalUnitsApi_1 = require("../../fiscalUnitsApi");
+const tabelas_1 = require("../tabelas");
 const utils_1 = require("../utils");
 const warnings_1 = require("../warnings");
-const formatters_1 = require("../../../utils/formatters");
+exports.MG = {
+    tabelas: [
+        {
+            desde: '2008-03-28',
+            norma: 'Lei/MG nº 14.941/2003, redação da Lei nº 17.272/2007',
+            url: 'https://www.fazenda.mg.gov.br/empresas/legislacao_tributaria/leis/l14941_2003.html',
+            fonte: 'OFICIAL',
+            consultadaEm: '2026-12-30',
+            causaMortis: (0, tabelas_1.aliquotaUnica)(0.05, 'art. 10'),
+            doacao: {
+                ...(0, tabelas_1.aliquotaUnica)(0.05, 'art. 10'),
+                isencao: { limite: 10000, emUnidadeFiscal: true, medidaPor: 'QUINHAO', efeito: 'SO_ATE_O_LIMITE', artigo: 'art. 3º, II, "a"' },
+            },
+        },
+    ],
+    dividas: { abate: true, fonte: 'Decreto/MG nº 43.981/2005, art. 11, § 4º' },
+    fonteQuinhao: 'Lei/MG nº 14.941/2003, art. 4º, § 4º, I',
+    naoAplicado: [
+        'Desconto de 15% na herança, no pagamento e na declaração em até 90 dias do óbito: sai como projeção (Decreto nº 43.981/2005, art. 23).',
+        'Isenção do único imóvel residencial de até 40.000 UFEMG (art. 3º, I, "a" e "b").',
+        'Soma das doações ao mesmo donatário em três anos civis (art. 11).',
+    ],
+};
+/** Doação até este valor, em UFEMG, tem metade do imposto. */
+const LIMITE_DESCONTO_DOACAO = 90000;
+const DESCONTO_DOACAO = 0.5;
 const PRAZO_DESCONTO_DIAS = 90;
 const ALIQUOTA_DESCONTO = 0.15;
 const MS_POR_DIA = 24 * 60 * 60 * 1000;
@@ -24,103 +51,60 @@ const somaDias = (data, dias) => new Date(data.getTime() + dias * MS_POR_DIA);
 // Formatação própria em vez de toLocaleDateString('pt-BR'): o Node pode rodar sem o locale
 // pt-BR e imprimir a data no formato americano no documento entregue ao cliente.
 const formataDataBR = (data) => `${String(data.getUTCDate()).padStart(2, '0')}/${String(data.getUTCMonth() + 1).padStart(2, '0')}/${data.getUTCFullYear()}`;
-exports.MGStrategy = {
-    calculate({ baseValue, deathDate, settings, taxType }) {
-        const safeBaseValue = baseValue || 0;
-        // --- REGRA DE DOAÇÃO (MG) ---
-        // Base: Lei 14.941/2003
-        if (taxType === 'DOACAO') {
-            const unit = fiscalUnitsApi_1.fiscalUnitsApi.requireUnit('MG', { id: 'UFEMG', name: 'UFEMG', value: 5.62 }, deathDate);
-            const valueInUnit = safeBaseValue / unit.value;
-            // 1. Alíquota Base: 5% (Conforme correção do usuário)
-            const baseTax = safeBaseValue * 0.05;
-            let taxAmount = baseTax;
-            let discountValue = 0;
-            let discountApplied = '';
-            const memory = [];
-            // 2. Desconto do Art. 23-A
-            // "Na hipótese de doação cujo valor seja de até 90.000 UFEMGs, será concedido desconto de 50%..."
-            if (valueInUnit <= 90000) {
-                discountValue = baseTax * 0.50;
-                taxAmount = baseTax - discountValue;
-                discountApplied = 'Desconto de 50% (Art. 23-A da Lei 14.941/2003)';
-            }
-            // Memória de Conversão para evidenciar o limite de 90.000 UFEMGs.
-            // A conversão não gera imposto: o valor em UFEMG vai em `valueInUnits`, não na
-            // coluna "Imposto" — senão a soma da memória não fecha com o total devido.
-            memory.push((0, utils_1.buildConversionStep)(`Valor em ${unit.name} (Limite p/ desconto: 90.000)`, safeBaseValue, valueInUnit, { name: unit.name, value: unit.value, vigenciaInicio: unit.vigenciaInicio }));
-            memory.push({
-                rangeLabel: 'Alíquota de doação (5%)',
-                base: safeBaseValue,
-                rate: 0.05,
-                tax: baseTax,
-                isFiscalUnit: false
-            });
-            if (discountApplied) {
-                memory.push({
-                    rangeLabel: 'Aplicação do Desconto (50%)',
-                    base: baseTax,
-                    rate: 0.50,
-                    tax: discountValue * -1, // Mostra negativo
-                    isFiscalUnit: false
-                });
-            }
-            return {
-                taxAmount: taxAmount,
-                effectiveRate: safeBaseValue > 0 ? taxAmount / safeBaseValue : 0,
-                legalText: `Lei 14.941/2003. Alíquota 5%. ${discountApplied ? 'Com benefício do Art. 23-A.' : ''}`,
-                originalTaxAmount: baseTax,
-                discountValue: discountValue,
-                discountApplied: discountApplied,
-                calculationMemory: memory,
-                fiscalUnitUsed: {
-                    name: unit.name,
-                    value: unit.value,
-                    vigenciaInicio: unit.vigenciaInicio,
-                    source: unit.source,
-                    outdated: unit.outdated,
-                    conferida: unit.conferida,
-                },
-            };
-        }
-        // --- REGRA CAUSA MORTIS (MG): 5% Fixo ---
-        const tax = safeBaseValue * 0.05;
-        const originalTax = tax;
-        // Sem data de recolhimento não há desconto aplicado: os dois campos ficam zerados de
-        // propósito, para que a tela não exiba um abatimento que não entrou no imposto devido.
-        const discountApplied = '';
-        const discountValue = 0;
-        let warningMessage = '';
-        // Regra de Desconto de MG (Causa Mortis): 15% se pago em até 90 dias do óbito.
-        // O desconto depende da data de RECOLHIMENTO, que o inventário não guarda. O motor
-        // devolve então o imposto cheio e informa o benefício como projeção — aplicá-lo por
-        // conta própria significaria supor um pagamento que ninguém declarou.
-        if (settings?.applyInventoryDiscount) {
-            const death = deathDate ? parseDataDoCaso(deathDate) : null;
-            if (!death) {
-                warningMessage = (0, warnings_1.avisoDescontoSemDataDoObito)();
-            }
-            else {
-                const dataLimite = somaDias(death, PRAZO_DESCONTO_DIAS);
-                const descontoPotencial = tax * ALIQUOTA_DESCONTO;
-                // A frase abre com "Desconto não calculado" porque é o marcador que classifica
-                // a ressalva como PRAZO em warnings.ts.
-                warningMessage =
-                    `Desconto não calculado: os ${ALIQUOTA_DESCONTO * 100}% por pagamento em até ` +
-                        `${PRAZO_DESCONTO_DIAS} dias do óbito dependem da data de recolhimento, que não consta do caso. ` +
-                        `Se o pagamento ocorrer até ${formataDataBR(dataLimite)}, o imposto cai de ` +
-                        `${(0, formatters_1.formatCurrency)(tax)} para ${(0, formatters_1.formatCurrency)(tax - descontoPotencial)} ` +
-                        `(economia de ${(0, formatters_1.formatCurrency)(descontoPotencial)}).`;
-            }
-        }
-        return {
-            taxAmount: tax,
-            effectiveRate: safeBaseValue > 0 ? tax / safeBaseValue : 0,
-            legalText: 'Lei Estadual 14.941/2003. Alíquota Fixa de 5% (Causa Mortis).',
-            discountApplied,
-            warningMessage,
-            originalTaxAmount: originalTax,
-            discountValue
-        };
+const comDescontoDaDoacao = (resultado, base, dataDoacao) => {
+    const ufemg = fiscalUnitsApi_1.fiscalUnitsApi.getUnit('MG', dataDoacao || exports.MG.tabelas[exports.MG.tabelas.length - 1].consultadaEm);
+    const baseEmUfemg = base / ufemg.value;
+    const imposto = resultado.taxAmount;
+    const temDesconto = imposto > 0 && baseEmUfemg <= LIMITE_DESCONTO_DOACAO;
+    const desconto = temDesconto ? imposto * DESCONTO_DOACAO : 0;
+    // A conversão não gera imposto: o valor em UFEMG vai em `valueInUnits`, senão a soma da memória
+    // não fecha com o total devido.
+    const memoria = [
+        (0, utils_1.buildConversionStep)(`Valor em ${ufemg.name} (limite do desconto: 90.000)`, base, baseEmUfemg, ufemg),
+        ...(resultado.calculationMemory ?? []),
+    ];
+    if (temDesconto) {
+        memoria.push({ rangeLabel: 'Desconto de 50%', base: imposto, rate: DESCONTO_DOACAO, tax: -desconto, isFiscalUnit: false });
     }
+    return {
+        ...resultado,
+        taxAmount: imposto - desconto,
+        effectiveRate: base > 0 ? (imposto - desconto) / base : 0,
+        discountValue: desconto,
+        discountApplied: temDesconto ? 'Desconto de 50% na doação de até 90.000 UFEMG paga antes da ação fiscal (Decreto/MG nº 43.981/2005, art. 23-A)' : '',
+        calculationMemory: memoria,
+        fiscalUnitUsed: {
+            name: ufemg.name,
+            value: ufemg.value,
+            vigenciaInicio: ufemg.vigenciaInicio,
+            source: ufemg.source,
+            outdated: dataDoacao ? ufemg.outdated : true,
+            conferida: ufemg.conferida,
+        },
+    };
 };
+/**
+ * O desconto da herança depende da data de RECOLHIMENTO, que o inventário não guarda. O imposto sai
+ * cheio e o benefício vai como projeção: aplicá-lo seria supor um pagamento que ninguém declarou.
+ */
+const projecaoDoDescontoPorPrazo = (imposto, dataObito) => {
+    const obito = dataObito ? parseDataDoCaso(dataObito) : null;
+    if (!obito)
+        return (0, warnings_1.avisoDescontoSemDataDoObito)();
+    const economia = imposto * ALIQUOTA_DESCONTO;
+    // "Desconto não calculado" é o marcador que classifica a ressalva como PRAZO em warnings.ts.
+    return (`Desconto não calculado: os ${ALIQUOTA_DESCONTO * 100}% por pagamento e entrega da declaração em até ${PRAZO_DESCONTO_DIAS} dias ` +
+        `do óbito dependem de datas que não constam do caso. Se os dois ocorrerem até ` +
+        `${formataDataBR(somaDias(obito, PRAZO_DESCONTO_DIAS))}, o imposto cai de ${(0, formatters_1.formatCurrency)(imposto)} para ` +
+        `${(0, formatters_1.formatCurrency)(imposto - economia)} (economia de ${(0, formatters_1.formatCurrency)(economia)}).`);
+};
+const calcularMG = (parametros) => {
+    const resultado = (0, tabelas_1.calcularPelaTabela)('MG', exports.MG.tabelas, parametros);
+    if (parametros.taxType === 'DOACAO') {
+        return comDescontoDaDoacao(resultado, Math.max(0, parametros.baseValue || 0), parametros.deathDate);
+    }
+    if (!parametros.settings?.applyInventoryDiscount)
+        return resultado;
+    return { ...resultado, warningMessage: projecaoDoDescontoPorPrazo(resultado.taxAmount, parametros.deathDate) };
+};
+exports.calcularMG = calcularMG;

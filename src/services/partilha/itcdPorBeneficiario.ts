@@ -58,6 +58,8 @@ export interface ItcdUfCalculado {
     beneficiarios: ItcdBeneficiarioUf[];
     /** Havia base na UF e nenhum beneficiário para ratear: imposto 0 com aviso. */
     semBeneficiarios: boolean;
+    /** Falta o valor da unidade fiscal na data do fato gerador: imposto indeterminado. */
+    semUnidadeFiscal: boolean;
     /** Revisão (c): vigência registrada da tabela frente à data do fato gerador. */
     vigencia?: 'VIGENTE' | 'ANTERIOR' | 'POSTERIOR' | 'SEM_DATA';
     vigenciaDesde?: string;
@@ -168,6 +170,7 @@ export const calcularItcdDaUf = (p: ParametrosItcdDaUf): ItcdUfCalculado => {
             fiscalUnitUsed: meta.fiscalUnitUsed,
             beneficiarios: [],
             semBeneficiarios: baseCentavos > 0,
+            semUnidadeFiscal: !!meta.semUnidadeFiscal,
             vigencia: meta.vigencia,
             vigenciaDesde: meta.vigenciaDesde,
         };
@@ -202,7 +205,10 @@ export const calcularItcdDaUf = (p: ParametrosItcdDaUf): ItcdUfCalculado => {
     } else {
         const resultados = comBase.map(b => ({
             b,
-            r: arredondarResultadoItcd(calculateItcdForState(state, fromCents(b.baseCentavos), settings, deathDate, taxType)),
+            r: arredondarResultadoItcd(calculateItcdForState(state, fromCents(b.baseCentavos), settings, deathDate, taxType, {
+                totalTransmitido: fromCents(baseCentavos),
+                colateral: b.personType === 'COLATERAL',
+            })),
         }));
         referencia = resultados[0].r;
         textosLegais = resultados.map(x => x.r.legalText);
@@ -240,6 +246,7 @@ export const calcularItcdDaUf = (p: ParametrosItcdDaUf): ItcdUfCalculado => {
         fiscalUnitUsed: referencia.fiscalUnitUsed,
         beneficiarios,
         semBeneficiarios: false,
+        semUnidadeFiscal: !!referencia.semUnidadeFiscal,
         vigencia: referencia.vigencia,
         vigenciaDesde: referencia.vigenciaDesde,
     };

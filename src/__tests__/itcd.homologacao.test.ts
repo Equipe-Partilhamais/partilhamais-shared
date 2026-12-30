@@ -6,11 +6,9 @@ import {
     ConferenciaHumana,
     criarConferencia,
     getConferencia,
-    getPendencia,
     ITCD_HOMOLOGACAO,
     isHomologada,
     listUfsNaoConfiguradas,
-    UfHomologacao,
 } from '../services/itcdStrategies';
 import { ItcdTaxType } from '../services/itcdStrategies/types';
 import { UF } from '../types';
@@ -33,30 +31,11 @@ describe('conferência das tabelas de ITCD', () => {
         });
     });
 
-    it('norma citada no código não homologa: só a conferência assinada homologa', () => {
-        const comNormaCitada = TODAS_AS_UFS.filter(uf => !!ITCD_HOMOLOGACAO[uf].normaCitadaNoCodigo);
-
-        expect(comNormaCitada.length).toBeGreaterThan(0);
-        comNormaCitada.forEach(uf => expect(isHomologada(uf, 'CAUSA_MORTIS')).toBe(false));
-
-        // O registro precisa continuar aceitando a citação quando o parecer chegar.
-        const registro: UfHomologacao = {
-            ...ITCD_HOMOLOGACAO.SP,
-            causaMortis: criarConferencia({
-                conferidaPor: 'Fulano',
-                conferidaEm: '2026-01-02',
-                referencia: 'Lei nº 10.705/2000, art. 16',
-            }),
-        };
-        expect(registro.causaMortis?.conferidaPor).toBe('Fulano');
-    });
-
-    it.each(TODAS_AS_UFS)('%s carimba confiabilidade, pendência e aviso no resultado', (uf) => {
+    it.each(TODAS_AS_UFS)('%s carimba confiabilidade e pendência no resultado', (uf) => {
         const resultado = calculateItcdForState(uf, 1_000_000, SETTINGS, OBITO, 'CAUSA_MORTIS');
 
         expect(resultado.confiabilidade).toBe('NAO_CONFIGURADA');
         expect(resultado.pendenciaHomologacao).toBeTruthy();
-        expect(resultado.warningMessage).toContain(`SEFAZ/${uf}`);
     });
 
     // O texto de placeholder era impresso no DOCX entregue ao cliente.
@@ -75,22 +54,11 @@ describe('conferência das tabelas de ITCD', () => {
 
         expect(resultado.taxAmount).toBeCloseTo(40_000, 2);
         expect(resultado.confiabilidade).toBe('NAO_CONFIGURADA');
-        expect(resultado.pendenciaHomologacao).toContain('regra padrão nacional');
+        expect(resultado.pendenciaHomologacao).toContain('não há lei registrada');
     });
 });
 
 describe('ITCD de doação (excesso de partilha)', () => {
-    // CALC-10: este teste exigia "Alíquota de doação não homologada ... regra de causa mortis"
-    // nas 27 UFs e congelava uma frase falsa nas que têm tabela própria de doação (AL, BA, MG,
-    // PB, RS). O que vale para todas é a ressalva de tabela não conferida; a frase da causa
-    // mortis só onde ela é verdade (ver calc10.avisoDoacao.test.ts).
-    it.each(TODAS_AS_UFS)('%s sai com ressalva de tabela não homologada também na doação', (uf) => {
-        const doacao = calculateItcdForState(uf, 1_000_000, SETTINGS, OBITO, 'DOACAO');
-
-        expect(doacao.confiabilidade).toBe('NAO_CONFIGURADA');
-        expect(classifyItcdWarning(doacao.warningMessage)).toContain('TABELA_NAO_HOMOLOGADA');
-    });
-
     it('RS aplica a tabela de doação, distinta da de causa mortis', () => {
         const causaMortis = calculateItcdForState('RS', 1_000_000, SETTINGS, OBITO, 'CAUSA_MORTIS');
         const doacao = calculateItcdForState('RS', 1_000_000, SETTINGS, OBITO, 'DOACAO');
@@ -108,12 +76,11 @@ describe('ITCD de doação (excesso de partilha)', () => {
         expect(doacao.discountApplied).toContain('23-A');
     });
 
-    it('SP cobra 4% nos dois fatos geradores, e a norma citada fica registrada', () => {
+    it('SP cobra 4% nos dois fatos geradores', () => {
         const causaMortis = calculateItcdForState('SP', 1_000_000, SETTINGS, OBITO, 'CAUSA_MORTIS');
         const doacao = calculateItcdForState('SP', 1_000_000, SETTINGS, OBITO, 'DOACAO');
 
         expect(doacao.taxAmount).toBeCloseTo(causaMortis.taxAmount, 2);
-        expect(ITCD_HOMOLOGACAO.SP.normaCitadaNoCodigo).toContain('10.705');
     });
 });
 
@@ -154,24 +121,22 @@ describe('selo de conferência sem conteúdo não homologa', () => {
         expect(listUfsNaoConfiguradas('CAUSA_MORTIS')).toContain('SP');
     });
 
-    it.each(selosInvalidos)('%s: o resultado continua saindo com ressalva', (_rotulo, selo) => {
+    it.each(selosInvalidos)('%s: o resultado continua pendente de assinatura', (_rotulo, selo) => {
         forjarConferencia('SP', 'CAUSA_MORTIS', selo);
 
         const resultado = calculateItcdForState('SP', 1_000_000, SETTINGS, OBITO, 'CAUSA_MORTIS');
 
         expect(resultado.confiabilidade).toBe('NAO_CONFIGURADA');
         expect(resultado.pendenciaHomologacao).toBeTruthy();
-        expect(resultado.warningMessage).toContain('SEFAZ/SP');
     });
 
-    it('selo vazio na doação também não homologa nem cala o aviso', () => {
+    it('selo vazio na doação também não homologa nem apaga a pendência', () => {
         forjarConferencia('SP', 'DOACAO', {});
 
         const doacao = calculateItcdForState('SP', 1_000_000, SETTINGS, OBITO, 'DOACAO');
 
         expect(isHomologada('SP', 'DOACAO')).toBe(false);
         expect(doacao.confiabilidade).toBe('NAO_CONFIGURADA');
-        expect(doacao.warningMessage).toContain('Alíquota de doação não homologada');
         expect(doacao.pendenciaHomologacao).toBeTruthy();
     });
 });
@@ -181,9 +146,15 @@ describe('criarConferencia: a fronteira que recusa assinatura sem conteúdo', ()
 
     const VALIDA = {
         conferidaPor: 'Dra. Fulana (OAB/SP 123.456)',
-        conferidaEm: '2025-01-15',
+        conferidaEm: '2026-12-30',
         referencia: 'Lei nº 10.705/2000, art. 16, vigente desde 01/01/2001',
     };
+
+    it('assinatura anterior à última leitura da lei não vale para a tabela lida depois', () => {
+        ITCD_HOMOLOGACAO.SP.causaMortis = criarConferencia({ ...VALIDA, conferidaEm: '2026-12-29' });
+
+        expect(isHomologada('SP', 'CAUSA_MORTIS')).toBe(false);
+    });
 
     it('conferência assinada e completa homologa a UF', () => {
         ITCD_HOMOLOGACAO.SP.causaMortis = criarConferencia(VALIDA);
@@ -201,7 +172,7 @@ describe('criarConferencia: a fronteira que recusa assinatura sem conteúdo', ()
         ITCD_HOMOLOGACAO.SP.causaMortis = criarConferencia(VALIDA);
 
         expect(isHomologada('SP', 'DOACAO')).toBe(false);
-        expect(getPendencia('SP', 'DOACAO')).toContain('doação (inter vivos)');
+        expect(calculateItcdForState('SP', 1_000_000, SETTINGS, OBITO, 'DOACAO').pendenciaHomologacao).toContain('Falta a conferência assinada');
     });
 
     it.each([

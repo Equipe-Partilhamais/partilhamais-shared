@@ -1,26 +1,50 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.DFStrategy = void 0;
-const utils_1 = require("../utils");
-exports.DFStrategy = {
-    calculate({ baseValue }) {
-        const safeBaseValue = baseValue || 0;
-        // Tabela Progressiva DF (Exemplo fornecido pelo usuário: 4%, 5%, 6%)
-        // Até 1M -> 4%
-        // 1M a 2M -> 5%
-        // Acima de 2M -> 6%
-        const { totalTax, memory } = (0, utils_1.calculateMarginalTax)(safeBaseValue, [
-            { limit: 1000000, rate: 0.04 },
-            { limit: 2000000, rate: 0.05 },
-            { limit: Infinity, rate: 0.06 }
-        ]);
-        return {
-            taxAmount: totalTax,
-            effectiveRate: safeBaseValue > 0 ? totalTax / safeBaseValue : 0,
-            legalText: 'ITCD/DF — tabela progressiva (4%, 5%, 6%). Faixas não homologadas nesta versão.',
-            originalTaxAmount: totalTax,
-            discountValue: 0,
-            calculationMemory: memory
-        };
-    }
+exports.DF = void 0;
+const tabelas_1 = require("../tabelas");
+/** Os limites são corrigidos todo ano pelo INPC (LC/DF nº 435/2001) e publicados em ato declaratório. */
+const tabelaDoAno = (ano, [primeiroLimite, segundoLimite, limiteDaIsencao], ato, url) => {
+    const regra = {
+        metodo: 'FAIXA_A_FAIXA',
+        faixas: (0, tabelas_1.emFaixas)([primeiroLimite, 0.04], [segundoLimite, 0.05], [Infinity, 0.06]),
+        artigos: 'art. 9º',
+    };
+    return {
+        desde: `${ano}-01-01`,
+        norma: `Lei/DF nº 3.804/2006, redação da Lei nº 5.549/2015, com os limites do ${ato}`,
+        url,
+        fonte: 'OFICIAL',
+        consultadaEm: '2026-12-30',
+        causaMortis: {
+            ...regra,
+            isencao: { limite: limiteDaIsencao, medidaPor: 'QUINHAO', efeito: 'SO_ATE_O_LIMITE', artigo: 'Lei/DF nº 6.466/2019, art. 6º, V' },
+            ressalvas: [
+                {
+                    sobreValorIsento: true,
+                    comVariosBeneficiarios: true,
+                    acimaDe: limiteDaIsencao,
+                    texto: 'a isenção da Lei nº 6.466/2019, art. 6º, V, fala em "patrimônio transmitido pelo de cujus", e o § 5º, em patrimônio transmitido "ao herdeiro". ' +
+                        'O cálculo compara o limite com o quinhão; comparado com a herança inteira, haveria imposto.',
+                },
+            ],
+        },
+        doacao: regra,
+    };
+};
+const SINJ = 'https://www.sinj.df.gov.br/sinj/Norma';
+const ATO_DE_2025 = `${SINJ}/f240766a60394ab39e3945edaebe4280/seec_sefaz_surec_atd_38_2024.html`;
+exports.DF = {
+    tabelas: [
+        // O ato de 2025 publica, ao lado dos novos, os limites de 2024.
+        tabelaDoAno(2024, [1505451.1, 3010902.2, 161213.19], 'Ato Declaratório SUREC nº 38/2024 (valores de 2024)', ATO_DE_2025),
+        tabelaDoAno(2025, [1578314.94, 3156629.87, 169015.91], 'Ato Declaratório SUREC nº 38/2024', ATO_DE_2025),
+        tabelaDoAno(2026, [1644288.5, 3288577, 176080.78], 'Ato Declaratório SUREC nº 25/2025', `${SINJ}/5d5a001e8f024029983a75abc5159ee9/seec_surec_atd_25_2025.html`),
+        tabelaDoAno(2027, [1724694.21, 3449388.42, 184691.13], 'Ato Declaratório SERT nº 4/2026', `${SINJ}/eb7a16b691b74ad1b323338231d49f8b/seec_sert_atd_4_2026.html`),
+    ],
+    dividas: { abate: true, fonte: 'Lei/DF nº 3.804/2006, art. 7º, I' },
+    fonteQuinhao: 'Lei/DF nº 3.804/2006, art. 9º, § 1º',
+    naoAplicado: [
+        'Correção da base de cálculo pelo INPC até o vencimento (art. 8º).',
+        'Soma das doações entre as mesmas pessoas nos últimos 12 meses (art. 9º, § 2º).',
+    ],
 };

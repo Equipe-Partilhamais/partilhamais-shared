@@ -7,11 +7,6 @@ import { calculateItcdForState } from '../services/itcdStrategies';
 const ULTIMO_ANO_DA_SERIE_RJ = Number(fiscalUnitsApi.getUnit('RJ')!.vigenciaInicio.slice(0, 4));
 const FORA_DA_VIGENCIA_RJ = `${ULTIMO_ANO_DA_SERIE_RJ + 1}-03-10`;
 
-// Mesmo raciocínio para o conjunto das séries: o último exercício coberto por TODAS elas.
-const ULTIMO_ANO_DAS_SERIES = Math.max(
-    ...fiscalUnitsApi.getAllUnits().map(unidade => Number(unidade.vigenciaInicio.slice(0, 4))),
-);
-
 describe('séries de unidades fiscais', () => {
     it('resolve o valor pela data do fato gerador, não pela data de hoje', () => {
         const unidade = fiscalUnitsApi.getUnit('RJ', '2025-06-15');
@@ -46,38 +41,17 @@ describe('séries de unidades fiscais', () => {
         expect((fiscalUnitsApi as Record<string, unknown>).refreshRates).toBeUndefined();
     });
 
-    it('lista as séries pendentes de índice real', () => {
-        // Todas as séries já alcançam o último exercício cadastrado: nada pendente para ele.
-        expect(fiscalUnitsApi.listSeriesPendentes(ULTIMO_ANO_DAS_SERIES)).toEqual([]);
-
-        // Para o exercício seguinte, toda série cadastrada está pendente do índice novo.
-        const pendentes = fiscalUnitsApi.listSeriesPendentes(ULTIMO_ANO_DAS_SERIES + 1)
-            .map(item => item.uf)
-            .sort();
-
-        expect(pendentes).toEqual(['CE', 'MG', 'MT', 'PB', 'RJ', 'RO', 'RS', 'SE', 'SP'].sort());
+    it('lista as séries que ainda não têm o índice do ano pedido', () => {
+        // Atos de 2027 não localizados até 30/12/2026.
+        expect(fiscalUnitsApi.listSeriesPendentes(2027).map(item => item.uf).sort()).toEqual(['AL', 'CE', 'ES', 'PA']);
         // AP não entra: lá não há série nenhuma, e sim bloqueio de índice.
-        expect(pendentes).not.toContain('AP');
         expect(fiscalUnitsApi.listSeriesBloqueadas().map(item => item.uf)).toEqual(['AP']);
     });
 
-    it('UF sem série cadastrada volta com fallback marcado como desatualizado e não conferido', () => {
-        const unidade = fiscalUnitsApi.requireUnit('AC', { id: 'X', name: 'X', value: 1 }, '2025-06-15');
-
-        expect(unidade.outdated).toBe(true);
-        expect(unidade.conferida).toBe(false);
-        expect(unidade.value).toBe(1);
-    });
-
-    it('o motor avisa que o índice não foi conferido, mesmo dentro da vigência', () => {
-        // Era aqui que o defeito se escondia: para óbito em 2025 o cálculo saía sem ressalva
-        // nenhuma sobre um índice que o próprio arquivo declara não conferido.
-        const dentroDaVigencia = calculateItcdForState('RJ', 1_000_000, {}, '2025-06-15', 'CAUSA_MORTIS');
-        expect(dentroDaVigencia.fiscalUnitUsed!.vigenciaInicio).toBe('2025-01-01');
-        expect(dentroDaVigencia.fiscalUnitUsed!.outdated).toBe(false);
-        expect(dentroDaVigencia.fiscalUnitUsed!.conferida).toBe(false);
-        expect(dentroDaVigencia.warningMessage).toContain('é referencial e não foi conferido');
-        expect(dentroDaVigencia.warningMessage).not.toContain('não cobre a data do fato gerador');
+    it('índice dentro da vigência e sem assinatura não vira aviso: fica em `conferida`', () => {
+        const dentroDaVigencia = calculateItcdForState('RJ', 300_000, {}, '2025-06-15', 'CAUSA_MORTIS');
+        expect(dentroDaVigencia.fiscalUnitUsed).toEqual(expect.objectContaining({ vigenciaInicio: '2025-01-01', outdated: false, conferida: false }));
+        expect(dentroDaVigencia.warningMessage).toBeUndefined();
     });
 
     it('o motor expõe a vigência usada e avisa quando ela não cobre o óbito', () => {

@@ -1,5 +1,5 @@
 "use strict";
-// Unidades fiscais estaduais (UFIR-RJ, UPF/MT, UFIRCE, UPF-RS, UFESP, UFR-PB, UFEMG, UFP/SE, UPF/RO).
+// Unidades fiscais estaduais usadas nas tabelas e nas isenções do ITCD.
 // O ITCD é regido pela norma vigente na data do fato gerador (óbito ou doação), portanto o
 // valor da unidade NÃO pode ser "o mais recente": tem de ser o que vigorava naquela competência.
 // Por isso cada UF guarda uma SÉRIE `{ vigenciaInicio, value }` resolvida por data, e não um escalar.
@@ -17,7 +17,9 @@ const pesquisa = (vigenciaInicio, value, source) => ({
 // de cada mês), então a fonte é a mesma para todos os pontos.
 const FONTE_UFR_PB = 'Tabela oficial da UFR-PB — Secretaria de Estado da Fazenda da Paraíba (sefaz.pb.gov.br/info/indices-e-tabelas/ufr-pb)';
 const ufrPb = (vigenciaInicio, value) => pesquisa(vigenciaInicio, value, FONTE_UFR_PB);
-// Séries levantadas em lei/portaria estadual e reconferidas em fonte oficial em 09/09/2026.
+const upfMt = (vigenciaInicio, value, portaria, diario) => pesquisa(vigenciaInicio, value, `Portaria SEFAZ-MT nº ${portaria}, DOE-MT de ${diario}`);
+const ufpSe = (vigenciaInicio, value, portaria, diario) => pesquisa(vigenciaInicio, value, `Portaria SEFAZ/SE nº ${portaria}, DOE/SE de ${diario}`);
+// Séries levantadas em lei/portaria estadual e reconferidas em fonte oficial em 30/12/2026.
 // Nenhuma foi homologada: `conferida` continua `false` em todos os pontos.
 const SERIES = {
     MT: {
@@ -27,17 +29,31 @@ const SERIES = {
         // Mensal por força do § 3º do art. 47-B da Lei nº 7.098/1998 (correção pelo IPCA).
         periodicidade: 'MENSAL',
         vigencias: [
-            pesquisa('2025-01-01', 243.49, 'Valor divulgado pela SEFAZ-MT para jan/2025 (reproduzido no Ofício Circular Anoreg-MT nº 01/2025); portaria de origem não localizada'),
-            pesquisa('2025-12-01', 253.90, 'Portaria nº 172/2025-SEFAZ (MT), de 13/11/2025, DOE de 26/11/2025 — app1.sefaz.mt.gov.br'),
-            pesquisa('2026-01-01', 254.36, 'Portaria nº 186/2025-SEFAZ (MT), de 17/12/2025, DOE de 19/12/2025'),
-            pesquisa('2026-02-01', 255.20, 'Portaria nº 003/2026-SEFAZ (MT), de 13/01/2026'),
-            pesquisa('2026-03-01', 256.04, 'Portaria nº 023/2026-SEFAZ (MT), de 19/02/2026 — app1.sefaz.mt.gov.br'),
-            pesquisa('2026-04-01', 257.83, 'Portaria nº 040/2026-SEFAZ (MT), de 17/03/2026, DOE de 20/03/2026 — app1.sefaz.mt.gov.br'),
-            pesquisa('2026-05-01', 260.10, 'Portaria nº 054/2026-SEFAZ (MT), DOE de 16/04/2026 — app1.sefaz.mt.gov.br'),
-            pesquisa('2026-06-01', 261.84, 'Portaria nº 070/2026-SEFAZ (MT), de 18/05/2026'),
-            pesquisa('2026-07-01', 263.36, 'Portaria nº 084/2026-SEFAZ (MT), de 17/06/2026'),
-            pesquisa('2026-08-01', 263.78, 'Portaria nº 108/2026-SEFAZ (MT), de 17/07/2026, DOE de 22/07/2026'),
-            pesquisa('2026-09-01', 263.97, 'Portaria nº 120/2026-SEFAZ (MT), de 13/08/2026, DOE de 24/08/2026'),
+            upfMt('2025-01-01', 243.49, '229/2024', '19/12/2024'),
+            upfMt('2025-02-01', 244.76, '014/2025', '30/01/2025'),
+            upfMt('2025-03-01', 245.15, '038/2025', '27/02/2025'),
+            upfMt('2025-04-01', 248.36, '046/2025', '25/03/2025'),
+            upfMt('2025-05-01', 249.75, '062/2025', '30/04/2025'),
+            upfMt('2025-06-01', 250.83, '074/2025', '26/05/2025'),
+            upfMt('2025-07-01', 251.48, '097/2025', '25/06/2025'),
+            upfMt('2025-08-01', 252.08, '112/2025', '29/07/2025'),
+            upfMt('2025-09-01', 252.74, '129/2025', '22/08/2025'),
+            upfMt('2025-10-01', 252.46, '140/2025', '15/09/2025'),
+            upfMt('2025-11-01', 253.67, '154/2025', '22/10/2025'),
+            upfMt('2025-12-01', 253.90, '172/2025', '26/11/2025'),
+            upfMt('2026-01-01', 254.36, '186/2025', '19/12/2025'),
+            upfMt('2026-02-01', 255.20, '003/2026', '15/01/2026'),
+            upfMt('2026-03-01', 256.04, '023/2026', '24/02/2026'),
+            upfMt('2026-04-01', 257.83, '040/2026', '20/03/2026'),
+            upfMt('2026-05-01', 260.10, '054/2026', '16/04/2026'),
+            upfMt('2026-06-01', 261.84, '070/2026', '21/05/2026'),
+            upfMt('2026-07-01', 263.36, '084/2026', '22/06/2026'),
+            upfMt('2026-08-01', 263.78, '108/2026', '22/07/2026'),
+            upfMt('2026-09-01', 263.97, '120/2026', '24/08/2026'),
+            upfMt('2026-10-01', 263.12, '215/2026', '29/09/2026'),
+            upfMt('2026-11-01', 265.28, '223/2026', '19/10/2026'),
+            upfMt('2026-12-01', 265.65, '234/2026', '26/11/2026'),
+            upfMt('2027-01-01', 266.61, '244/2026', '16/12/2026'),
         ],
     },
     RS: {
@@ -48,6 +64,7 @@ const SERIES = {
         vigencias: [
             pesquisa('2025-01-01', 27.13, 'IN RE nº 131/2024 (RS) — tabela oficial da UPF-RS no Portal de Serviços da Receita Estadual (atendimento.receita.rs.gov.br/upf-rs)'),
             pesquisa('2026-01-01', 28.3264, 'IN RE nº 111/2025, de 23/12/2025 (RS) — mesma tabela oficial da Receita Estadual'),
+            pesquisa('2027-01-01', 29.7654, 'IN RE nº 106/2026 (RS), de 23/12/2026, DOE de 24/12/2026 — Apêndice XXIV da IN DRP nº 45/98'),
         ],
     },
     CE: {
@@ -68,6 +85,7 @@ const SERIES = {
         vigencias: [
             pesquisa('2025-01-01', 4.7508, 'Resolução SEFAZ-RJ nº 746, de 27/12/2024, art. 1º, efeitos a partir de 1º/01/2025'),
             pesquisa('2026-01-01', 4.9604, 'Resolução SEFAZ-RJ nº 849, de 23/12/2025, art. 1º, efeitos a partir de 1º/01/2026'),
+            pesquisa('2027-01-01', 5.2122, 'Resolução SEFAZ-RJ nº 935, de 23/12/2026, DOE de 28/12/2026'),
         ],
     },
     SP: {
@@ -78,6 +96,7 @@ const SERIES = {
         vigencias: [
             pesquisa('2025-01-01', 37.02, 'Comunicado DICAR nº 88, de 17/12/2024, DOE-SP de 18/12/2024 (1º/01 a 31/12/2025)'),
             pesquisa('2026-01-01', 38.42, 'Comunicado DICAR nº 88, de 17/12/2025, DOE-SP de 18/12/2025 (1º/01 a 31/12/2026)'),
+            pesquisa('2027-01-01', 40.07, 'Comunicado DICAR nº 89, de 17/12/2026'),
         ],
     },
     PB: {
@@ -108,6 +127,10 @@ const SERIES = {
             ufrPb('2026-07-01', 73.96),
             ufrPb('2026-08-01', 74.08),
             ufrPb('2026-09-01', 74.13),
+            ufrPb('2026-10-01', 74.13),
+            ufrPb('2026-11-01', 74.50),
+            ufrPb('2026-12-01', 74.61),
+            ufrPb('2027-01-01', 74.88),
         ],
     },
     MG: {
@@ -118,17 +141,40 @@ const SERIES = {
         vigencias: [
             pesquisa('2025-01-01', 5.5310, 'Resolução SEF/MG nº 5.850, de 28/11/2024, art. 1º (exercício de 2025)'),
             pesquisa('2026-01-01', 5.7899, 'Resolução SEF/MG nº 5.969, de 28/11/2025, art. 1º, publicada em 29/11/2025 (exercício de 2026)'),
+            pesquisa('2027-01-01', 6.0580, 'Resolução SEF/MG nº 6.093, de 01/12/2026 (exercício de 2027)'),
         ],
     },
     SE: {
         id: 'UFP_SE',
         name: 'UFP/SE',
         description: 'Unidade Fiscal Padrão do Estado de Sergipe',
-        // Fixada por portaria MENSAL da SEFAZ/SE; só o ponto de set/2026 foi obtido em fonte oficial,
-        // então todo mês anterior sai como lacuna, e não com o valor de setembro.
+        // Fixada por portaria mensal da SEFAZ/SE. As de jun/2025 e set/2025 não foram localizadas no
+        // Diário Oficial: esses meses saem como lacuna, nunca com o valor do mês vizinho.
         periodicidade: 'MENSAL',
         vigencias: [
-            pesquisa('2026-09-01', 86.25, 'Portaria SEFAZ/SE nº 0296/2026, de 27/08/2026, art. 1º, DOE/SE nº 29.960 de 01/09/2026'),
+            ufpSe('2025-01-01', 69.12, '0364/2024', '17/12/2024'),
+            ufpSe('2025-02-01', 69.76, '0004/2025', '20/01/2025'),
+            ufpSe('2025-03-01', 70.46, '0055/2025', '20/02/2025'),
+            ufpSe('2025-04-01', 71.16, '0074/2025', '14/03/2025'),
+            ufpSe('2025-05-01', 71.84, '0104/2025', '23/04/2025'),
+            ufpSe('2025-07-01', 73.43, '0171/2025', '18/06/2025'),
+            ufpSe('2025-08-01', 74.24, '0200/2025', '21/07/2025'),
+            ufpSe('2025-10-01', 76.06, '0248/2025', '16/09/2025'),
+            ufpSe('2025-11-01', 76.99, '0284/2025', '20/10/2025'),
+            ufpSe('2025-12-01', 77.98, '0322/2025', '19/11/2025'),
+            ufpSe('2026-01-01', 78.80, '0352/2025', '18/12/2025'),
+            ufpSe('2026-02-01', 79.90, '0038/2026', '30/01/2026'),
+            ufpSe('2026-03-01', 80.69, '0061/2026', '26/02/2026'),
+            ufpSe('2026-04-01', 81.49, '086/2026', '24/03/2026'),
+            ufpSe('2026-05-01', 82.48, '0127/2026', '30/04/2026'),
+            ufpSe('2026-06-01', 83.38, '0162/2026', '20/05/2026'),
+            ufpSe('2026-07-01', 84.27, '0227/2026', '26/06/2026'),
+            ufpSe('2026-08-01', 85.21, '0263/2026', '29/07/2026'),
+            ufpSe('2026-09-01', 86.25, '0296/2026', '01/09/2026'),
+            ufpSe('2026-10-01', 87.19, '0311/2026', '21/09/2026'),
+            ufpSe('2026-11-01', 88.13, '0361/2026', '21/10/2026'),
+            ufpSe('2026-12-01', 89.07, '0390/2026', '30/11/2026'),
+            ufpSe('2027-01-01', 89.93, '414/2026', '30/12/2026'),
         ],
     },
     RO: {
@@ -139,6 +185,72 @@ const SERIES = {
         vigencias: [
             pesquisa('2025-01-01', 119.14, 'Resolução nº 4/2024/GAB/CRE (RO), de 11/12/2024, art. 1º, efeitos a partir de 1º/01/2025'),
             pesquisa('2026-01-01', 124.46, 'Resolução nº 3/2025/GAB/CRE (RO), de 12/12/2025, art. 1º, efeitos a partir de 1º/01/2026 — sefin.ro.gov.br'),
+            pesquisa('2027-01-01', 130.46, 'Resolução nº 3/2026/GAB/CRE (RO), DOE de 14/12/2026'),
+        ],
+    },
+    AL: {
+        id: 'UPFAL',
+        name: 'UPFAL',
+        description: 'Unidade Padrão Fiscal do Estado de Alagoas',
+        periodicidade: 'ANUAL',
+        vigencias: [
+            pesquisa('2025-01-01', 36.03, 'Portaria SEF/AL nº 2.075/2024, DOE de 30/12/2024'),
+            pesquisa('2026-01-01', 37.62, 'Portaria SEF/AL nº 2.452/2025, DOE de 30/12/2025'),
+        ],
+    },
+    ES: {
+        id: 'VRTE',
+        name: 'VRTE',
+        description: 'Valor de Referência do Tesouro Estadual do Espírito Santo',
+        periodicidade: 'ANUAL',
+        vigencias: [
+            pesquisa('2025-01-01', 4.7175, 'Consulta oficial do VRTE, SEFAZ-ES; decreto não localizado'),
+            pesquisa('2026-01-01', 4.9383, 'Decreto/ES nº 6.265-R, de 11/12/2025, e consulta oficial do VRTE, SEFAZ-ES'),
+        ],
+    },
+    // As isenções do ITCD do Maranhão são medidas em salários mínimos (Lei/MA nº 7.799/2002, art. 107-A).
+    MA: {
+        id: 'SALARIO_MINIMO',
+        name: 'salário mínimo',
+        description: 'Salário mínimo nacional',
+        periodicidade: 'ANUAL',
+        vigencias: [
+            pesquisa('2025-01-01', 1518, 'Decreto federal nº 12.342/2024'),
+            pesquisa('2026-01-01', 1621, 'Decreto federal nº 12.797/2025'),
+            pesquisa('2027-01-01', 1743, 'Decreto federal nº 13.219, de 23/12/2026'),
+        ],
+    },
+    PA: {
+        id: 'UPF_PA',
+        name: 'UPF-PA',
+        description: 'Unidade Padrão Fiscal do Estado do Pará',
+        periodicidade: 'ANUAL',
+        vigencias: [
+            pesquisa('2024-01-01', 4.5782, 'Valor citado em ato da SEMAS, DOE/PA de 18/12/2024; portaria da SEFA não localizada'),
+            pesquisa('2025-01-01', 4.8013, 'Portaria SEFA/PA nº 708, de 18/12/2024, citada no DOE/PA de 08/01/2025'),
+            pesquisa('2026-01-01', 5.0155, 'Portaria SEFA/PA nº 640, de 15/12/2025, citada no DOE/PA de 16/01/2026'),
+        ],
+    },
+    PI: {
+        id: 'UFR_PI',
+        name: 'UFR-PI',
+        description: 'Unidade Fiscal de Referência do Estado do Piauí',
+        periodicidade: 'ANUAL',
+        vigencias: [
+            pesquisa('2025-01-01', 4.74, 'Decreto/PI nº 23.474/2024'),
+            pesquisa('2026-01-01', 4.95, 'Decreto/PI nº 24.258/2025'),
+            pesquisa('2027-01-01', 5.19, 'Decreto/PI nº 24.879/2026'),
+        ],
+    },
+    RR: {
+        id: 'UFERR',
+        name: 'UFERR',
+        description: 'Unidade Fiscal do Estado de Roraima',
+        periodicidade: 'ANUAL',
+        vigencias: [
+            pesquisa('2025-01-01', 517.49, 'Portaria SEFAZ/RR nº 1179, de 16/12/2024, DOE de 18/12/2024'),
+            pesquisa('2026-01-01', 540.57, 'Portaria SEFAZ/RR nº 1224, de 17/12/2025, DOE de 18/12/2025'),
+            pesquisa('2027-01-01', 566.63, 'Portaria SEFAZ/RR nº 1270, de 11/12/2026, DOE de 16/12/2026'),
         ],
     },
     AP: {
@@ -148,8 +260,8 @@ const SERIES = {
         periodicidade: 'MENSAL',
         // Sem valor: inventar um número aqui converteria as faixas do ITCD com índice errado.
         vigencias: [],
-        bloqueio: 'Índice não obtido em fonte oficial: em 09/09/2026 o portal da SEFAZ-AP (www.sefaz.ap.gov.br) ' +
-            'responde com certificado TLS expirado e nenhuma portaria com o valor da UPF/AP em reais foi localizada.',
+        bloqueio: 'Índice não obtido em fonte oficial: até 30/12/2026 nenhuma portaria com o valor da UPF/AP em reais foi localizada ' +
+            'no portal da SEFAZ-AP nem no Diário Oficial do Estado.',
     },
 };
 const parseDate = (value) => {
@@ -231,32 +343,6 @@ exports.fiscalUnitsApi = {
             outdated,
             lacunaNaSerie: lacuna,
             conferida: entry.conferida,
-            indiceIndisponivel: false,
-        };
-    },
-    /**
-     * Igual a `getUnit`, mas nunca devolve null: se a UF não tiver índice utilizável, entrega o
-     * fallback já carimbado como desatualizado, para o cálculo não silenciar a ausência de dado.
-     */
-    requireUnit: (uf, fallback, referenceDate) => {
-        const unit = exports.fiscalUnitsApi.getUnit(uf, referenceDate);
-        if (unit)
-            return unit;
-        const bloqueio = SERIES[uf]?.bloqueio;
-        return {
-            id: fallback.id,
-            name: fallback.name,
-            value: fallback.value,
-            vigenciaInicio: '',
-            source: bloqueio
-                ? `ÍNDICE INDISPONÍVEL para ${fallback.name}: ${bloqueio} O valor exibido é o embutido no código e NÃO serve de base de cálculo.`
-                : 'Valor embutido no código — série de vigências não cadastrada para esta UF',
-            description: fallback.name,
-            periodicidade: SERIES[uf]?.periodicidade || 'ANUAL',
-            outdated: true,
-            lacunaNaSerie: false,
-            conferida: false,
-            indiceIndisponivel: !!bloqueio,
         };
     },
     getAllUnits: (referenceDate) => Object.keys(SERIES)

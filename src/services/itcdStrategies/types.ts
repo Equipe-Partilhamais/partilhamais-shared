@@ -63,8 +63,7 @@ export interface ItcdResult {
     /** O que falta homologar nesta UF/tipo de fato gerador. Só vem quando NAO_CONFIGURADA. */
     pendenciaHomologacao?: string;
     /**
-     * CALC-06: em que situação está a tabela codificada (pesquisada, com divergência conhecida,
-     * faixas estimadas ou referência). Preenchido centralmente por `calculateItcdForState`.
+     * CALC-06: em que situação está a tabela aplicada (pesquisada na lei ou em revisão). Preenchido centralmente por `calculateItcdForState`.
      */
     situacaoTabela?: SituacaoTabelaItcd;
     /**
@@ -75,12 +74,26 @@ export interface ItcdResult {
      */
     vigencia?: 'VIGENTE' | 'ANTERIOR' | 'POSTERIOR' | 'SEM_DATA';
     vigenciaDesde?: string;
+    /** Falta o valor da unidade fiscal na data do fato gerador: o imposto não pode ser afirmado. */
+    semUnidadeFiscal?: boolean;
 }
+
+/** Dados do caso, além do valor, que algumas leis usam. */
+export type ItcdDadosDoCaso = Pick<ItcdStrategyParams, 'totalTransmitido' | 'colateral' | 'parcelaDeMoveis'>;
 
 export interface ItcdStrategyParams {
     baseValue: number;
     deathDate?: string;
     taxType: ItcdTaxType; // Novo campo obrigatório
+    /**
+     * Soma do que é transmitido a todos os beneficiários na UF. Há leis que medem a faixa ou a
+     * isenção por esse total, e não pelo quinhão. Ausente: o próprio `baseValue`.
+     */
+    totalTransmitido?: number;
+    /** O beneficiário é parente colateral do falecido (há leis com alíquota própria). */
+    colateral?: boolean;
+    /** Parte do valor, de 0 a 1, que vem de bens móveis (há leis que os separam dos imóveis na doação). */
+    parcelaDeMoveis?: number;
     settings?: {
         applyInventoryDiscount: boolean;
     };

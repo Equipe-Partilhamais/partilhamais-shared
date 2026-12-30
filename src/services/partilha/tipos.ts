@@ -292,6 +292,8 @@ export interface PartitionItcdStateBreakdown {
      * vale para o caso: exiba "indeterminado".
      */
     calculoIndeterminado: boolean;
+    /** Falta o valor da unidade fiscal na data do fato gerador: imposto indeterminado. */
+    semUnidadeFiscal: boolean;
     /** Início de vigência registrado da tabela codificada, quando há registro. */
     vigenciaDesde?: string;
     /** Só quando a lei codificada já estava revogada na data do fato gerador: a data da revogação. */
@@ -299,7 +301,7 @@ export interface PartitionItcdStateBreakdown {
     /** CALC-01: sobre que base a alíquota incidiu, e por quê. */
     baseDeCalculo: BaseDeCalculoItcd;
     fundamentoBaseDeCalculo: string;
-    /** CALC-06: situação da tabela codificada desta UF (ver `PERFIL_ITCD_UF`). */
+    /** CALC-06: situação da tabela aplicada nesta UF (ver `getPerfilItcdUf`). */
     situacaoTabela: SituacaoTabelaItcd;
     /** CALC-05: se as dívidas abatem a base nesta UF, e a fonte. */
     abateDividas: AbatimentoDividasItcd;
@@ -414,14 +416,10 @@ export type CodigoAvisoCalculo =
     | 'DIVIDAS_NAO_ABATIDAS'
     /** CALC-05: UF sem regra registrada; o ITCD pelas duas leituras vai em `valores`. */
     | 'ABATIMENTO_DIVIDAS_CONTROVERTIDO'
-    /** CALC-06: tabela que sabidamente diverge da lei — trava a minuta. */
-    | 'TABELA_DIVERGENCIA_CONHECIDA'
-    /** CALC-06: tabela pesquisada em fonte primária, sem conferência assinada. */
+    /** CALC-06: tabela em revisão, com o motivo na mensagem — trava a minuta. */
+    | 'TABELA_EM_REVISAO'
+    /** CALC-06: tabela lida na lei estadual, sem conferência assinada. */
     | 'TABELA_PESQUISADA_NAO_CONFERIDA'
-    /** CALC-06: faixas sem fonte legal. */
-    | 'TABELA_FAIXAS_ESTIMADAS'
-    /** CALC-06: alíquota de referência, sem pesquisa registrada. */
-    | 'TABELA_REFERENCIA'
     /** Sem tabela de emolumentos: os R$ 0,00 de escritura e registro são falta de dado. */
     | 'EMOLUMENTOS_NAO_CALCULADOS'
     /** Revisão: fato gerador anterior ao início de vigência registrado da tabela — ITCD indeterminado. */
@@ -479,6 +477,9 @@ export interface PartitionDonationEvent {
     confiabilidade?: ItcdReliability;
     /** CALC-06: situação da tabela de doação usada. */
     situacaoTabela?: SituacaoTabelaItcd;
+    /** O valor é só referência: a data não tem tabela registrada ou falta a unidade fiscal. */
+    calculoIndeterminado: boolean;
+    semUnidadeFiscal: boolean;
     /**
      * Revisão 4: a UF deste evento é ESTIMADA (falta domicílio de doador/donatário, ou os dois estão
      * no exterior). Basta que uma parte do evento esteja nessa situação.

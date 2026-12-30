@@ -85,6 +85,9 @@ const CALC01 = (uf: string, motivo: string): MudancaDeclarada => ({
     motivo: `CALC-01 (ITCD por quinhão): ${motivo}`,
 });
 
+/** ITCD da UF mudou porque a tabela passou a ser a da lei estadual. */
+const TABELA_DA_LEI = (uf: string, motivo: string): MudancaDeclarada => ({ ...CALC01(uf, motivo), motivo: `Tabela de ITCD conforme a lei: ${motivo}` });
+
 const tresFilhos = [filho('f1'), filho('f2'), filho('f3')];
 const doisFilhos = [filho('f1'), filho('f2')];
 const conjuge = { id: 'conj', name: 'Cônjuge', type: 'CONJUGE' };
@@ -128,8 +131,9 @@ export const CENARIOS: Cenario[] = [
     },
     {
         id: 'quinhao-SE-1M-2-filhos',
-        descricao: 'SE (divergência conhecida), imóvel de R$ 1.000.000, 2 filhos',
+        descricao: 'SE, imóvel de R$ 1.000.000, 2 filhos',
         entrada: caso({ heirs: doisFilhos, assets: [bem('imovel', 1_000_000, { state: 'SE' })] }),
+        mudancas: [TABELA_DA_LEI('SE', 'Lei nº 7.724/2013, art. 14: quinhão de R$ 500.000 (6.345 UFP/SE) paga 6%, e não 8% fixos')],
     },
     {
         id: 'quinhao-MG-desconto-2-filhos',

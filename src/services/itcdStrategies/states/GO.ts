@@ -1,35 +1,49 @@
+import { emFaixas, LeiItcdUf, RegraItcd } from '../tabelas';
 
-import { ItcdStrategy, ItcdStrategyParams, ItcdResult } from '../types';
-import { calculateMarginalTax } from '../utils';
+const CTE_GO = {
+    url: 'https://appasp.economia.go.gov.br/legislacao/arquivos/Cte/CTE.htm',
+    fonte: 'OFICIAL',
+    consultadaEm: '2026-12-30',
+} as const;
 
-// Lei nº 11.651/1991 (CTE/GO), art. 78, na redação da Lei nº 19.021, de 30/09/2015,
-// com efeitos desde 01/01/2016. Texto conferido em 09/09/2026 em
-// https://appasp.economia.go.gov.br/legislacao/arquivos/Leis/L_19021.htm (SEFAZ/GO).
-// O art. 78 não distingue causa mortis de doação: a mesma tabela vale para os dois.
-//
-// A tabela é MARGINAL, não de enquadramento: os incisos II a IV dizem "sobre o valor da base
-// de cálculo que EXCEDER a X até Y". O código cobrava 4% fixo e afirmava "não há
-// progressividade" — falso desde 2016, e SUBcobrança a partir de R$ 200.000 (em R$ 1.000.000
-// eram R$ 40.000 contra os R$ 63.500 da lei).
-const FAIXAS_ART_78 = [
-    { limit: 25_000, rate: 0.02 },   // I  — até R$ 25.000,00
-    { limit: 200_000, rate: 0.04 },  // II — sobre o que exceder R$ 25.000,00 até R$ 200.000,00
-    { limit: 600_000, rate: 0.06 },  // III
-    { limit: Infinity, rate: 0.08 }, // IV — teto da Res. SF nº 9/1992
-];
+const isencao = { limite: 20_000, medidaPor: 'QUINHAO', efeito: 'SO_ATE_O_LIMITE', artigo: 'art. 79, I' } as const;
 
-export const GOStrategy: ItcdStrategy = {
-    calculate({ baseValue }: ItcdStrategyParams): ItcdResult {
-        const safeBaseValue = baseValue || 0;
-        const { totalTax, memory } = calculateMarginalTax(safeBaseValue, FAIXAS_ART_78);
+const regraAte2015: RegraItcd = {
+    metodo: 'SOBRE_O_TOTAL',
+    faixas: [{ ate: 25_000, aliquota: 0.02 }, { ate: 110_000, aliquota: 0.03, limiteExclusivo: true }, { ate: Infinity, aliquota: 0.04 }],
+    isencao,
+    artigos: 'art. 78',
+};
 
-        return {
-            taxAmount: totalTax,
-            effectiveRate: safeBaseValue > 0 ? totalTax / safeBaseValue : 0,
-            legalText: 'CTE/GO — Lei nº 11.651/1991, art. 78 (red. Lei nº 19.021/2015, efeitos desde 01/01/2016). Progressividade marginal: 2% até R$ 25.000,00; 4% sobre o excedente até R$ 200.000,00; 6% até R$ 600.000,00; 8% acima.',
-            originalTaxAmount: totalTax,
-            discountValue: 0,
-            calculationMemory: memory
-        };
-    }
+const regraDesde2016: RegraItcd = {
+    metodo: 'FAIXA_A_FAIXA',
+    faixas: emFaixas([25_000, 0.02], [200_000, 0.04], [600_000, 0.06], [Infinity, 0.08]),
+    isencao,
+    artigos: 'art. 78',
+};
+
+export const GO: LeiItcdUf = {
+    tabelas: [
+        {
+            ...CTE_GO,
+            desde: '2013-08-03',
+            norma: 'Lei/GO nº 11.651/1991, redação das Leis nº 13.772/2000 e nº 18.002/2013',
+            causaMortis: regraAte2015,
+            doacao: regraAte2015,
+        },
+        {
+            ...CTE_GO,
+            desde: '2016-01-01',
+            norma: 'Lei/GO nº 11.651/1991, redação da Lei nº 19.021/2015',
+            causaMortis: regraDesde2016,
+            doacao: regraDesde2016,
+        },
+    ],
+    dividas: { abate: true, fonte: 'Lei/GO nº 11.651/1991, art. 77, § 7º' },
+    fonteQuinhao: 'Lei/GO nº 11.651/1991, art. 72, § 1º, e Decreto nº 4.852/1997, art. 379, § 2º',
+    naoAplicado: [
+        'Soma do que o beneficiário recebeu nos últimos dois anos, para a isenção de R$ 20.000,00 (art. 79).',
+        'Isenção do imóvel de até R$ 60.000,00 para quem não tem outro (art. 79, VI).',
+        'Soma das doações entre as mesmas pessoas nos últimos 12 meses (art. 77-A).',
+    ],
 };

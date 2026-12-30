@@ -36,8 +36,6 @@ export interface FiscalUnit {
     lacunaNaSerie: boolean;
     /** false enquanto ninguém conferiu o índice na SEFAZ estadual. Independe de `outdated`. */
     conferida: boolean;
-    /** true quando a UF não tem índice levantado em fonte oficial — não há número para calcular. */
-    indiceIndisponivel: boolean;
 }
 export declare const fiscalUnitsApi: {
     /**
@@ -47,15 +45,6 @@ export declare const fiscalUnitsApi: {
      * não existe número a entregar; use `listSeriesBloqueadas()` para saber o motivo.
      */
     getUnit: (uf: string, referenceDate?: string) => FiscalUnit | null;
-    /**
-     * Igual a `getUnit`, mas nunca devolve null: se a UF não tiver índice utilizável, entrega o
-     * fallback já carimbado como desatualizado, para o cálculo não silenciar a ausência de dado.
-     */
-    requireUnit: (uf: string, fallback: {
-        id: string;
-        name: string;
-        value: number;
-    }, referenceDate?: string) => FiscalUnit;
     getAllUnits: (referenceDate?: string) => FiscalUnit[];
     /** Séries cuja última vigência conhecida é anterior ao ano informado — insumo externo pendente. */
     listSeriesPendentes: (year: number) => {

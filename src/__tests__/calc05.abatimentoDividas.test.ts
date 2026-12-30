@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { calculatePartition } from '../services/partilha/motor';
-import { PERFIL_ITCD_UF } from '../services/itcdStrategies/perfilUf';
-import { classifyItcdWarning } from '../services/itcdStrategies/warnings';
+import { classifyItcdWarning, getPerfilItcdUf, LEIS_ITCD } from '../services/itcdStrategies';
 import { bem, caso, filho } from './caracterizacao/cenarios';
 
 // CALC-05 (Média; Alta em SP): a base do ITCD dependia do "tratamento" escolhido para a dívida
@@ -44,43 +43,47 @@ describe('CALC-05 — SP: dívida não abate a base (Lei 10.705/2000, art. 12)',
     });
 });
 
-describe("CALC-05 — UF sem regra registrada: 'controvertido', comportamento atual e aviso com as duas leituras", () => {
-    it('MG, dívida vinculada ao imóvel: segue abatendo (como antes) e mostra o ITCD sem abatimento', () => {
-        const r = calculatePartition(imovelComDivida('MG', 'BEM_VINCULADO'));
+describe('CALC-05 — MG: a dívida abate a base (Decreto nº 43.981/2005, art. 11, § 4º)', () => {
+    it.each(['ESPOLIO', 'BEM_VINCULADO', 'HERDEIRO_TORNA'])('%s: R$ 35.000, qualquer que seja o tratamento, e sem aviso', tratamento => {
+        const r = calculatePartition(imovelComDivida('MG', tratamento));
         const mg = r.itcdBreakdown.find(i => i.state === 'MG')!;
-        expect(mg.abateDividas).toBe('controvertido');
-        expect(mg.taxBase).toBe(700_000);
+        expect(mg.abateDividas).toBe(true);
         expect(r.taxAmount).toBe(35_000);
-
-        const aviso = r.avisos.find(a => a.codigo === 'ABATIMENTO_DIVIDAS_CONTROVERTIDO')!;
-        expect(aviso).toEqual(expect.objectContaining({ categoria: 'BASE_CALCULO', gravidade: 'ATENCAO', ufs: ['MG'] }));
-        expect(aviso.valores).toEqual({ itcdAdotado: 35_000, itcdBaseBruta: 50_000, itcdTodasAbatidas: 35_000 });
-        expect(classifyItcdWarning(mg.warningMessage)).toContain('BASE_CALCULO');
+        expect(r.avisos.some(a => a.codigo === 'ABATIMENTO_DIVIDAS_CONTROVERTIDO')).toBe(false);
     });
+});
 
-    it('MG, dívida do espólio: segue sem abater (como antes) e mostra o ITCD com a dívida abatida', () => {
-        const r = calculatePartition(imovelComDivida('MG', 'ESPOLIO'));
-        expect(r.taxAmount).toBe(50_000);
-        expect(r.avisos.find(a => a.codigo === 'ABATIMENTO_DIVIDAS_CONTROVERTIDO')!.valores).toEqual({
-            itcdAdotado: 50_000,
-            itcdBaseBruta: 50_000,
-            itcdTodasAbatidas: 35_000,
-        });
+describe('CALC-05 — lei que não diz se abate: segue o tratamento da dívida e mostra as duas leituras (ES)', () => {
+    it.each([
+        ['BEM_VINCULADO', 28_000],
+        ['ESPOLIO', 40_000],
+    ])('%s: ITCD de R$ %d', (tratamento, itcdAdotado) => {
+        const r = calculatePartition(imovelComDivida('ES', tratamento));
+        expect(r.taxAmount).toBe(itcdAdotado);
+        const aviso = r.avisos.find(a => a.codigo === 'ABATIMENTO_DIVIDAS_CONTROVERTIDO')!;
+        expect(aviso).toEqual(expect.objectContaining({ categoria: 'BASE_CALCULO', gravidade: 'ATENCAO', ufs: ['ES'] }));
+        expect(aviso.valores).toEqual({ itcdAdotado, itcdBaseBruta: 40_000, itcdTodasAbatidas: 28_000 });
     });
 
     it('sem dívida não há o que avisar sobre abatimento', () => {
-        const r = calculatePartition(caso({ deceased: { lastResidenceState: 'MG' }, heirs: doisFilhos, assets: [bem('imovel', 1_000_000, { state: 'MG' })] }));
-        // A categoria BASE_CALCULO também cobre o aviso informativo de base por quinhão só pelo
-        // CTN (revisão); aqui o que não pode aparecer é aviso de DÍVIDA.
+        const r = calculatePartition(caso({ deceased: { lastResidenceState: 'ES' }, heirs: doisFilhos, assets: [bem('imovel', 1_000_000, { state: 'ES' })] }));
         expect(r.avisos.some(a => a.codigo === 'DIVIDAS_NAO_ABATIDAS' || a.codigo === 'ABATIMENTO_DIVIDAS_CONTROVERTIDO')).toBe(false);
     });
 });
 
 describe('CALC-05 — registro por UF', () => {
-    it("SP é a única UF com regra registrada (false); as demais são 'controvertido'", () => {
-        const regras = Object.entries(PERFIL_ITCD_UF).map(([uf, p]) => [uf, p.abateDividas]);
-        expect(regras.filter(([, r]) => r === false)).toEqual([['SP', false]]);
-        expect(regras.filter(([, r]) => r === 'controvertido')).toHaveLength(26);
-        expect(PERFIL_ITCD_UF.SP.fonteAbateDividas).toContain('art. 12');
+    const ufsCom = (regra: true | false | 'controvertido', data = '2026-03-01') =>
+        Object.keys(LEIS_ITCD).filter(uf => getPerfilItcdUf(uf, data).abateDividas === regra);
+
+    it('só PA e SP proíbem abater; onde a lei silencia, a regra é controvertida', () => {
+        expect(ufsCom(false)).toEqual(['PA', 'SP']);
+        expect(ufsCom('controvertido')).toEqual(['AL', 'AM', 'CE', 'ES', 'MA', 'MT', 'RO', 'RR', 'RS', 'SC', 'SE']);
+        expect(getPerfilItcdUf('SP').fonteAbateDividas).toContain('art. 12');
+    });
+
+    it('a regra é a da data do óbito: o CE passa a abater em 2027, e o PI passou em 22/12/2025', () => {
+        expect(ufsCom(true, '2027-01-01')).toContain('CE');
+        expect(getPerfilItcdUf('PI', '2025-12-21').abateDividas).toBe('controvertido');
+        expect(getPerfilItcdUf('PI', '2025-12-22').abateDividas).toBe(true);
     });
 });
