@@ -15,22 +15,6 @@ const doacao = (artigos) => ({
     faixas: (0, tabelas_1.emFaixas)([25000, 0.02], [150000, 0.04], [250000, 0.06], [Infinity, 0.08]),
     artigos,
 });
-const herancaDesde2027 = (ressalvas) => ({
-    metodo: 'FAIXA_A_FAIXA',
-    emUnidadeFiscal: true,
-    faixas: faixasDaHeranca,
-    isencao: { limite: 7000, medidaPor: 'QUINHAO', efeito: 'DEDUZ_DA_BASE', deduzAte: 40000, artigo: 'art. 9º, I, "b", e §§ 1º e 2º' },
-    ressalvas: [TOTALIDADE_DOS_BENS, ...ressalvas],
-    artigos: 'arts. 25, I, e 26',
-});
-// O Diário Oficial de 22/12/2026 recusou o acesso: a lei nova foi lida em repositório privado.
-const LEI_20075 = {
-    norma: 'Lei/CE nº 20.075/2026',
-    url: 'https://www.legisweb.com.br/legislacao/?id=506852',
-    fonte: 'SECUNDARIA',
-    consultadaEm: '2026-12-30',
-    dividas: { abate: true, fonte: 'Lei/CE nº 20.075/2026, art. 14, § 6º' },
-};
 exports.CE = {
     tabelas: [
         {
@@ -50,28 +34,35 @@ exports.CE = {
             doacao: doacao('arts. 16, II, e 17'),
         },
         {
-            ...LEI_20075,
+            // O Diário Oficial de 22/12/2026 recusou o acesso: a lei nova foi lida em repositório privado.
             desde: '2027-01-01',
-            causaMortis: herancaDesde2027([
-                {
-                    acimaDe: 40000,
-                    texto: 'a Lei nº 20.075/2026 tirou a dedução de 7.000 Ufirces de quem chega à faixa de 8%, o que aumenta o imposto. Pela regra dos 90 dias ' +
-                        '(Constituição, art. 150, III, "c"), a mudança pode só valer para óbitos a partir de 22/03/2027; o cálculo já não deduz.',
-                },
-            ]),
-            doacao: doacao('arts. 25, II, e 26'),
-        },
-        {
-            ...LEI_20075,
-            desde: '2027-03-22',
-            causaMortis: herancaDesde2027([
-                {
-                    acimaDe: 40000,
-                    ate: 47000,
-                    texto: 'a dedução de 7.000 Ufirces cai quando o valor chega à faixa de 8%, e a lei não diz se o valor comparado é o quinhão antes ou depois da dedução. ' +
-                        'O cálculo compara o quinhão antes dela; na outra leitura, o imposto seria menor.',
-                },
-            ]),
+            norma: 'Lei/CE nº 20.075/2026',
+            url: 'https://www.legisweb.com.br/legislacao/?id=506852',
+            fonte: 'SECUNDARIA',
+            consultadaEm: '2026-12-30',
+            dividas: { abate: true, fonte: 'Lei/CE nº 20.075/2026, art. 14, § 6º' },
+            causaMortis: {
+                metodo: 'FAIXA_A_FAIXA',
+                emUnidadeFiscal: true,
+                faixas: faixasDaHeranca,
+                isencao: { limite: 7000, medidaPor: 'QUINHAO', efeito: 'DEDUZ_DA_BASE', deduzAte: 40000, artigo: 'art. 9º, I, "b", e §§ 1º e 2º' },
+                ressalvas: [
+                    TOTALIDADE_DOS_BENS,
+                    {
+                        acimaDe: 40000,
+                        antesDe: '2027-03-22',
+                        texto: 'a Lei nº 20.075/2026 tirou a dedução de 7.000 Ufirces de quem chega à faixa de 8%, o que aumenta o imposto. Pela regra dos 90 dias ' +
+                            '(Constituição, art. 150, III, "c"), a mudança pode só valer para óbitos a partir de 22/03/2027; o cálculo já não deduz.',
+                    },
+                    {
+                        acimaDe: 40000,
+                        ate: 47000,
+                        texto: 'a dedução de 7.000 Ufirces cai quando o valor chega à faixa de 8%, e a lei não diz se o valor comparado é o quinhão antes ou depois da dedução. ' +
+                            'O cálculo compara o quinhão antes dela; na outra leitura, o imposto seria menor.',
+                    },
+                ],
+                artigos: 'arts. 25, I, e 26',
+            },
             doacao: doacao('arts. 25, II, e 26'),
         },
     ],

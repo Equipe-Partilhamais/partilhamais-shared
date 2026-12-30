@@ -143,7 +143,9 @@ const ressalvasDoCaso = (uf, tabelas, { baseValue, deathDate, taxType, totalTran
     const valor = centavos(baseValue);
     const total = Math.max(valor, centavos(totalTransmitido ?? baseValue));
     const emCentavos = (limite) => centavos(limite * valorDaUnidade);
+    const dia = (deathDate || dataDeReferencia(tabelas)).slice(0, 10);
     const textos = (regra.ressalvas ?? [])
+        .filter(({ antesDe }) => antesDe === undefined || dia < antesDe)
         .filter(ressalva => (ressalva.sobreValorIsento ? imposto === 0 : imposto > 0))
         .filter(ressalva => !ressalva.comVariosBeneficiarios || total > valor)
         .filter(({ acimaDe, ate, comVariosBeneficiarios }) => {
@@ -151,7 +153,6 @@ const ressalvasDoCaso = (uf, tabelas, { baseValue, deathDate, taxType, totalTran
         return (acimaDe === undefined || medido > emCentavos(acimaDe)) && (ate === undefined || medido <= emCentavos(ate));
     })
         .map(ressalva => ressalva.texto);
-    const dia = (deathDate || dataDeReferencia(tabelas)).slice(0, 10);
     const ressalvaDoMetodo = regra.ressalvaDoMetodo ?? (dia >= INICIO_LC_227 ? RESSALVA_LC_227 : undefined);
     const passaDaPrimeiraFaixa = valor > emCentavos(regra.faixas[0].ate);
     if (regra.metodo === 'SOBRE_O_TOTAL' && imposto > 0 && passaDaPrimeiraFaixa && ressalvaDoMetodo)

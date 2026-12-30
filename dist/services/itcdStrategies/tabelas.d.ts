@@ -62,6 +62,8 @@ export interface RessalvaItcd {
     texto: string;
     acimaDe?: number;
     ate?: number;
+    /** Fim da dúvida (AAAA-MM-DD), exclusive: ela só existe para fatos geradores anteriores. */
+    antesDe?: string;
     /** As leituras só divergem quando há mais de um beneficiário. */
     comVariosBeneficiarios?: boolean;
     /** A dúvida é sobre a própria isenção: vale quando o imposto deu zero, e não quando há imposto. */

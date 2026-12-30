@@ -78,6 +78,8 @@ export interface RessalvaItcd {
     texto: string;
     acimaDe?: number;
     ate?: number;
+    /** Fim da dúvida (AAAA-MM-DD), exclusive: ela só existe para fatos geradores anteriores. */
+    antesDe?: string;
     /** As leituras só divergem quando há mais de um beneficiário. */
     comVariosBeneficiarios?: boolean;
     /** A dúvida é sobre a própria isenção: vale quando o imposto deu zero, e não quando há imposto. */
@@ -294,7 +296,9 @@ export const ressalvasDoCaso = (
     const valor = centavos(baseValue);
     const total = Math.max(valor, centavos(totalTransmitido ?? baseValue));
     const emCentavos = (limite: number) => centavos(limite * valorDaUnidade);
+    const dia = (deathDate || dataDeReferencia(tabelas)).slice(0, 10);
     const textos = (regra.ressalvas ?? [])
+        .filter(({ antesDe }) => antesDe === undefined || dia < antesDe)
         .filter(ressalva => (ressalva.sobreValorIsento ? imposto === 0 : imposto > 0))
         .filter(ressalva => !ressalva.comVariosBeneficiarios || total > valor)
         .filter(({ acimaDe, ate, comVariosBeneficiarios }) => {
@@ -303,7 +307,6 @@ export const ressalvasDoCaso = (
         })
         .map(ressalva => ressalva.texto);
 
-    const dia = (deathDate || dataDeReferencia(tabelas)).slice(0, 10);
     const ressalvaDoMetodo = regra.ressalvaDoMetodo ?? (dia >= INICIO_LC_227 ? RESSALVA_LC_227 : undefined);
     const passaDaPrimeiraFaixa = valor > emCentavos(regra.faixas[0].ate);
     if (regra.metodo === 'SOBRE_O_TOTAL' && imposto > 0 && passaDaPrimeiraFaixa && ressalvaDoMetodo) textos.push(ressalvaDoMetodo);
