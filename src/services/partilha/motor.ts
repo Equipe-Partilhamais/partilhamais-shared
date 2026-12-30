@@ -36,7 +36,9 @@ import {
 import { distributeCents, fromCents, roundMoney, toCents, toFraction } from '../../utils/money';
 import { formatCurrency } from '../../utils/formatters';
 import {
+    ApuracaoDoExcesso,
     AvisoCalculo,
+    BaseDaQuotaTestamentaria,
     CodigoAvisoCalculo,
     DisposicaoTestamentaria,
     FiltroDeBens,
@@ -52,6 +54,8 @@ import {
     PartitionResult,
     PartitionSettingsInput,
     PartitionTarget,
+    PartitionTestamentaryQuotaInput,
+    SituacaoDoExcesso,
 } from './tipos';
 import {
     buildAssetDebtSummary,
@@ -80,7 +84,9 @@ const PELO_SUCESSOR = '*SUCESSOR' as UF;
 // .2: revisão de integração — ordem canônica (o centavo pode mudar de dono), cônjuge montado do
 // falecido, visão, montes e testamento no resultado. Snapshot de versão anterior deve ser refeito.
 // 2026.12.23.1: tabela do CE pela Lei nº 15.812/2015 e fato gerador posterior à revogação da lei.
-export const PARTITION_ENGINE_VERSION = 'shared-partilha-2026.12.23.1';
+// 2026.12.29.1: excesso de quinhão só é doação quando declarado; quotas testamentárias por base;
+// abatimento comprovado do ITCD.
+export const PARTITION_ENGINE_VERSION = 'shared-partilha-2026.12.29.1';
 
 const DEFAULT_SETTINGS: PartitionSettingsInput = {
     applyInventoryDiscount: false,
@@ -92,6 +98,12 @@ const DEFAULT_SETTINGS: PartitionSettingsInput = {
 
 /** CALC-08: soma monetária em centavos inteiros (independe da ordem e do resíduo binário). */
 const somaReais = (valores: number[]): number => fromCents(valores.reduce((s, v) => s + toCents(v), 0));
+
+/** Quotas do testamento: a lista nova ou, na falta dela, o percentual único sobre a herança. */
+const quotasDoHerdeiro = (h: PartitionHeirInput): Array<Omit<PartitionTestamentaryQuotaInput, 'id'> & { id?: string }> => {
+    if (h.testamentaryQuotas) return h.testamentaryQuotas;
+    return h.testamentaryMode === 'PERCENTAGE_OF_ESTATE' ? [{ basis: 'ESTATE', percentage: h.testamentaryPercentage || 0 }] : [];
+};
 
 /** Herdeiro no formato do núcleo sucessório: `null` vira ausente. */
 const toSuccessionHeir = (h: PartitionHeirInput): SuccessionHeir => ({
@@ -126,7 +138,7 @@ const emptyResult = (): PartitionResult => ({
     totalMeacao: 0, herancaTotal: 0, successionBase: 0,
     disposablePortion: 0, compulsoryPortion: 0, testamentaryTotal: 0, monteLiquido: 0, passivoDoEspolioNaHeranca: 0,
     isTestamentaryExcessive: false, taxBase: 0, taxAmount: 0,
-    totalExcessTax: 0, pendingEstateLiabilitiesTotal: 0, projectedNetEstate: 0, discountsApplied: [], targets: [],
+    totalExcessTax: 0, excessoDeQuinhao: { situacao: 'SEM_EXCESSO', valor: 0, itcd: 0 }, pendingEstateLiabilitiesTotal: 0, projectedNetEstate: 0, discountsApplied: [], targets: [],
     notaryFee: 0, deedFee: 0, registryFee: 0, notaryFeeStatus: 'TABLES_UNAVAILABLE',
     itcdBreakdown: [], itcdPorBeneficiario: [], atribuicoes: [], donationBreakdown: [],
     estateSettlementItems: [], assetDebtSummary: [], liabilityReport: [],
@@ -136,7 +148,7 @@ const emptyResult = (): PartitionResult => ({
         bensBrutos: 0, passivoVinculado: 0, passivoAssumidoPorHerdeiros: 0, herancaFisica: 0, meacao: 0, montePartilhavel: 0,
         colacao: 0, monteComColacao: 0, passivoDoEspolio: 0, passivoDoEspolioNaHeranca: 0, monteLiquido: 0,
     },
-    testamento: { disponivel: 0, dispostoLiquido: 0, atribuidoBruto: 0, fatorQuota: 1, fatorLegado: 1, disposicoes: [] },
+    testamento: { disponivel: 0, baseDaParteDisponivel: 0, dispostoLiquido: 0, atribuidoBruto: 0, fatorQuota: 1, fatorLegado: 1, disposicoes: [] },
 });
 
 /** Parte de um sucessor universal na massa comum e na particular (rateio do ITCD por UF). */
@@ -182,9 +194,18 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
     // CALC-08: valor de cada bem já em centavos (a titularidade parcial gera fração de centavo).
     const getAssetValue = (asset: PartitionAssetInput) => roundMoney(getAssetEffectiveValue(asset, valuationBasis));
 
+    // A dívida vinculada acompanha o bem: a parte que cabe a um bem fora da partilha oficial sai com ele.
+    const idsForaDaPartilha = new Set(bensForaDaPartilha.map(a => a.id));
+    const semVinculosDeFora = (l: ReturnType<typeof normalizeLiability>) => {
+        if (l.partitionTreatment !== 'BEM_VINCULADO') return [l];
+        const assetLinks = l.assetLinks.filter(link => !idsForaDaPartilha.has(link.assetId));
+        if (assetLinks.length === l.assetLinks.length) return [l];
+        return assetLinks.length > 0 ? [{ ...l, assetLinks, value: somaReais(assetLinks.map(link => link.deductedValue)) }] : [];
+    };
     const normalizedLiabilities = porId(data.liabilities ?? [])
         .map(l => ({ ...l, assetLinks: l.assetLinks ? [...l.assetLinks].sort((a, b) => (a.assetId < b.assetId ? -1 : a.assetId > b.assetId ? 1 : 0)) : l.assetLinks }))
-        .map(normalizeLiability);
+        .map(normalizeLiability)
+        .flatMap(semVinculosDeFora);
     const estateSettlementLiabilities = normalizedLiabilities.filter(l => l.partitionTreatment === 'ESPOLIO');
     const assumedHeirLiabilities = normalizedLiabilities.filter(l => l.partitionTreatment === 'HERDEIRO_TORNA');
     const assumedHeirDebts = buildAssumedHeirDebts(normalizedLiabilities);
@@ -473,6 +494,7 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
         });
     }
 
+    const baseDaParteDisponivel = hasCompulsoryHeirs ? disposablePortion : monteLiquido;
     let testamentaryTotal = 0;
     // Revisão de integração (5): fatores do art. 1.967, § 1º, por disposição, para o app gravar
     // exatamente o que o motor calcula (o app reduzia quota e legado pelo mesmo fator).
@@ -493,6 +515,7 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
             h =>
                 h.type === 'TESTAMENTARIO' ||
                 (!!h.testamentaryMode && (h.testamentaryPercentage || 0) > 0) ||
+                !!h.testamentaryQuotas?.length ||
                 h.testamentaryMode === 'SPECIFIC_ASSETS'
         );
         // Revisão (b): a quota ("X% da herança") é parte ideal da herança, e o herdeiro de quota
@@ -502,13 +525,17 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
         // de quota o líquido e jogava toda a dívida no herdeiro legítimo.
         // O legado de bem certo não responde pelas dívidas (salvo insuficiência da herança):
         // bruto = líquido = valor do bem, e o bem fica registrado para o ITCD (revisão a).
+        const brutoPorLiquido = baseDaQuotaTestamentaria > 0 ? successionBase / baseDaQuotaTestamentaria : 0;
         type ItemDeLegado = { asset: PartitionAssetInput; valor: number; legado: number; percentual: number | null };
-        type Disposition = { heir: PartitionHeirInput; kind: 'QUOTA' | 'LEGADO'; liquido: number; bruto: number; itens: ItemDeLegado[] };
+        type Disposition = { heir: PartitionHeirInput; kind: 'QUOTA' | 'LEGADO'; liquido: number; bruto: number; itens: ItemDeLegado[]; percentual: number | null; quotaId?: string; base?: BaseDaQuotaTestamentaria };
         const dispositions: Disposition[] = withTestament.flatMap<Disposition>(h => {
-            const pct = (h.testamentaryPercentage || 0) / 100;
-            if (h.testamentaryMode === 'PERCENTAGE_OF_ESTATE') {
-                return [{ heir: h, kind: 'QUOTA', liquido: baseDaQuotaTestamentaria * pct, bruto: successionBase * pct, itens: [] }];
-            }
+            const quotas: Disposition[] = quotasDoHerdeiro(h).map(q => {
+                const liquido = ((q.basis === 'AVAILABLE' ? baseDaParteDisponivel : baseDaQuotaTestamentaria) * q.percentage) / 100;
+                return {
+                    heir: h, kind: 'QUOTA', liquido, bruto: liquido * brutoPorLiquido, itens: [],
+                    percentual: q.percentage, ...(q.id ? { quotaId: q.id, base: q.basis } : {}),
+                };
+            });
             if (h.testamentaryMode === 'SPECIFIC_ASSETS') {
                 // Só a atribuição travada PELO TESTAMENTO é legado.
                 // Revisão 2 — CC, art. 1.914: se a coisa legada só em parte pertencer ao testador, só
@@ -526,9 +553,9 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
                     return [{ asset, valor, legado, percentual: typeof asg.percentage === 'number' && Number.isFinite(asg.percentage) ? asg.percentage : null }];
                 });
                 const total = itens.reduce((sum, item) => sum + item.valor, 0);
-                return [{ heir: h, kind: 'LEGADO', liquido: total, bruto: total, itens }];
+                return [...quotas, { heir: h, kind: 'LEGADO', liquido: total, bruto: total, itens, percentual: null }];
             }
-            return [];
+            return quotas;
         });
 
         testamentaryDisposed = dispositions.reduce((sum, d) => sum + d.liquido, 0);
@@ -545,15 +572,15 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
         const quatroCasas = (x: number) => Math.round(x * 10_000) / 10_000;
         dispositions.forEach(d => {
             const fator = d.kind === 'QUOTA' ? reduction.quota : reduction.legacy;
-            const pct = d.heir.testamentaryPercentage ?? null;
             disposicoesDoTestamento.push({
                 personId: d.heir.id,
                 tipo: d.kind,
-                percentual: d.kind === 'QUOTA' ? pct : null,
+                percentual: d.percentual,
+                ...(d.quotaId ? { quotaId: d.quotaId, base: d.base } : {}),
                 dispostoLiquido: roundMoney(d.liquido),
                 dispostoBruto: roundMoney(d.bruto),
                 fatorDeReducao: fator,
-                percentualAposReducao: d.kind === 'QUOTA' && pct !== null ? quatroCasas(pct * fator) : null,
+                percentualAposReducao: d.percentual !== null ? quatroCasas(d.percentual * fator) : null,
                 valorAposReducao: roundMoney(d.bruto * fator),
                 itens: d.itens.map(item => ({
                     assetId: item.asset.id,
@@ -1040,6 +1067,13 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
         return Array.from(ids).filter(id => ufDoSucessor(id).uf === state).sort((a, b) => ordemDe(a) - ordemDe(b));
     };
 
+    const abatimentoInformado = (state: UF) => {
+        const valor = Number(settings.confirmedTaxDeductions?.[state] ?? 0);
+        return Number.isFinite(valor) && valor > 0 ? roundMoney(valor) : 0;
+    };
+    /** Base da UF em centavos, já sem a dedução comprovada (que não pode deixá-la negativa). */
+    const aposAbatimento = (state: UF, base: number) => Math.max(0, toCents(base) - toCents(abatimentoInformado(state)));
+
     const itcdNaLeitura = (state: UF, leitura: LeituraDaBase) => {
         const { quanto, total, semDono } = montarUfComSucessores(state, leitura);
         const comuns = { state, perfil: getPerfilItcdUf(state), settings: itcdSettings, deathDate, taxType: 'CAUSA_MORTIS' as const };
@@ -1047,7 +1081,7 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
             total > 0
                 ? calcularItcdDaUf({
                       ...comuns,
-                      baseCentavos: toCents(total),
+                      baseCentavos: aposAbatimento(state, total),
                       pesos: Array.from(quanto.entries()).sort((a, b) => ordemDe(a[0]) - ordemDe(b[0])).map(([personId, valor]) => ({
                           personId,
                           personName: nomeDe.get(personId)?.personName ?? personId,
@@ -1055,7 +1089,7 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
                           peso: valor,
                       })),
                   })
-                : calcularItcdDaUf({ ...comuns, baseCentavos: toCents(semDono), pesos: [] });
+                : calcularItcdDaUf({ ...comuns, baseCentavos: aposAbatimento(state, semDono), pesos: [] });
         return { itcd, baseTotal: total + semDono, semDono: total > 0 ? semDono : 0 };
     };
 
@@ -1082,6 +1116,20 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
 
             const itcd = adotada.itcd;
             const avisosDeBase: string[] = [];
+            const abatimento = abatimentoInformado(state);
+            const abatimentoConfirmado = fromCents(Math.min(toCents(abatimento), toCents(adotada.baseTotal)));
+            if (abatimento > abatimentoConfirmado) {
+                avisos.push({
+                    codigo: 'ABATIMENTO_MAIOR_QUE_A_BASE',
+                    categoria: 'BASE_CALCULO',
+                    gravidade: 'ATENCAO',
+                    mensagem:
+                        `${state}: o abatimento informado (${formatCurrency(abatimento)}) é maior que a base do ITCD ` +
+                        `(${formatCurrency(adotada.baseTotal)}). A base foi zerada; revise o valor.`,
+                    ufs: [state],
+                    valores: { abatimento, base: roundMoney(adotada.baseTotal) },
+                });
+            }
             const haDividaQueAbateria = toCents(bruta.baseTotal) !== toCents(integral.baseTotal);
 
             if (perfil.abateDividas === false && haDividaQueAbateria) {
@@ -1182,6 +1230,7 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
             return {
                 state,
                 taxBase: itcd.taxBase,
+                abatimentoConfirmado,
                 taxAmount: itcd.taxAmount,
                 registryFee: registryFeesByState.get(state) || 0,
                 assetCount: (assetCountByState.get(state) || 0) + (sucessoresAqui.length > 0 ? bensPorSucessor.length : 0),
@@ -1232,6 +1281,9 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
     );
 
     // ===== ITCD sobre excesso de meação/quinhão (doação) =====
+    // O excesso NÃO presume doação: a natureza é declarada em `settings.excessTreatment`. Só o
+    // excesso gratuito, com todos os bens já distribuídos, gera ITCD; o oneroso é torna. Nos demais
+    // casos o ITCD sai `null` (a apurar), para nunca aparecer como R$ 0,00.
     // Quem recebe além do quinhão (excessValue) é donatário; quem recebe aquém (underValue) é
     // doador. O excesso de cada donatário se reparte entre os doadores na proporção do
     // underValue, e cada fatia é rateada pelos bens (item 5.4 do anexo): imóvel no Brasil →
@@ -1261,7 +1313,20 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
         `Domicílio do ${quem} (${nome}) não informado: competência estimada pela UF do processo (${settings.selectedState}). ` +
         `Informe a UF de residência na qualificação para determinar a competência da doação (LC 227/2026, art. 159).`;
 
-    if (totalUnderValue > 0 && partitionedPatrimony > 0) {
+    const partilhaCompleta = currentAssets.every(asset => {
+        const partes = atribuicoesDoResultado.filter(a => a.assetId === asset.id && targets.some(t => t.personId === a.personId));
+        if (partes.every(p => p.percentage !== null)) return Math.abs(partes.reduce((s, p) => s + p.percentage!, 0) - 100) < 0.01;
+        return Math.abs(partes.reduce((s, p) => s + p.valorLiquido, 0) - getAssetNetValue(asset)) < 0.01;
+    });
+    const situacaoDoExcesso: SituacaoDoExcesso =
+        donees.length === 0 ? 'SEM_EXCESSO'
+        : settings.excessTreatment === 'PAID' ? 'ONEROSO'
+        : !partilhaCompleta ? 'PARTILHA_INCOMPLETA'
+        : settings.excessTreatment === 'GIFT' ? 'GRATUITO'
+        : 'A_CLASSIFICAR';
+    const excessoAApurar = situacaoDoExcesso === 'A_CLASSIFICAR' || situacaoDoExcesso === 'PARTILHA_INCOMPLETA';
+
+    if (situacaoDoExcesso === 'GRATUITO' && totalUnderValue > 0 && partitionedPatrimony > 0) {
         for (const donee of donees) {
             const doneeDom = getDomicile(donee.personId);
             for (const donor of donors) {
@@ -1339,9 +1404,43 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
         }
     }
 
-    const totalExcessTax = somaReais(donationBreakdown.map(e => e.taxAmount));
+    const totalExcessTax = excessoAApurar ? null : somaReais(donationBreakdown.map(e => e.taxAmount));
+    const excessoDeQuinhao: ApuracaoDoExcesso = {
+        situacao: situacaoDoExcesso,
+        valor: somaReais(donees.map(d => d.excessValue)),
+        itcd: totalExcessTax,
+    };
+    if (situacaoDoExcesso !== 'SEM_EXCESSO' && situacaoDoExcesso !== 'GRATUITO') {
+        const quem = `${donees.map(d => d.personName).join(', ')} recebe acima do quinhão (${formatCurrency(excessoDeQuinhao.valor)}`;
+        const comum = {
+            categoria: 'OUTRO' as const,
+            fundamento: 'CC, arts. 538 e 2.019; CTN, art. 35',
+            pessoas: donees.map(d => d.personId),
+            valores: { excesso: excessoDeQuinhao.valor },
+        };
+        if (situacaoDoExcesso === 'ONEROSO') {
+            avisos.push({
+                ...comum, codigo: 'EXCESSO_ONEROSO', gravidade: 'INFORMATIVO',
+                mensagem: `${quem} no total), declarado como torna onerosa: não há doação nem ITCD sobre o excesso. Confira se há ITBI.`,
+            });
+        } else if (situacaoDoExcesso === 'A_CLASSIFICAR') {
+            avisos.push({
+                ...comum, codigo: 'EXCESSO_A_CLASSIFICAR', gravidade: 'EXIGE_CONFIRMACAO',
+                mensagem:
+                    `${quem} no total) e a natureza desse excesso não foi informada. O ITCD sobre ele está A APURAR, e não é ` +
+                    'zero: declare se o excesso é gratuito (doação) ou compensado por torna.',
+            });
+        } else {
+            avisos.push({
+                ...comum, codigo: 'EXCESSO_COM_PARTILHA_INCOMPLETA', gravidade: 'EXIGE_CONFIRMACAO',
+                mensagem:
+                    `${quem} até aqui), mas há bens sem destino definido. O ITCD sobre o excesso está A APURAR, e não é zero: ` +
+                    'distribua 100% dos bens e confirme a natureza do excesso.',
+            });
+        }
+    }
     donees.forEach(d => {
-        d.excessTax = somaReais(donationBreakdown.filter(e => e.receiverId === d.personId).map(e => e.taxAmount));
+        d.excessTax = excessoAApurar ? null : somaReais(donationBreakdown.filter(e => e.receiverId === d.personId).map(e => e.taxAmount));
     });
 
     const doacoesEstimadas = donationBreakdown.filter(e => e.competenciaEstimada);
@@ -1518,8 +1617,10 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
             gravidade: 'EXIGE_CONFIRMACAO',
             mensagem:
                 `${nomes} recebe bem cuja dívida vinculada é maior que o valor do bem (líquido de ` +
-                `${formatCurrency(somaReais(atribuicoesNegativas.map(a => a.valorLiquido)))}): fica com saldo negativo, e o que os ` +
-                `outros recebem além do quinhão foi tratado como doação${doacaoGerada > 0 ? ` (${formatCurrency(doacaoGerada)}, com ITCD)` : ''}. ` +
+                `${formatCurrency(somaReais(atribuicoesNegativas.map(a => a.valorLiquido)))}): fica com saldo negativo` +
+                (doacaoGerada > 0
+                    ? `, e o que os outros recebem além do quinhão foi tratado como doação (${formatCurrency(doacaoGerada)}, com ITCD). `
+                    : ', e os outros recebem além do quinhão. ') +
                 'Reveja a atribuição — por exemplo, atribuindo a dívida junto de outros bens ou compensando por torna.',
             fundamento: 'CC, arts. 1.997 e 2.017',
             pessoas,
@@ -1552,6 +1653,7 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
         taxBase: monteMorFisicoPartilhavel,
         taxAmount: totalTaxAmount,
         totalExcessTax,
+        excessoDeQuinhao,
         pendingEstateLiabilitiesTotal,
         projectedNetEstate,
         discountsApplied: [],
@@ -1589,6 +1691,7 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
         },
         testamento: {
             disponivel: disposablePortion,
+            baseDaParteDisponivel,
             dispostoLiquido: roundMoney(testamentaryDisposed),
             atribuidoBruto: somaReais(targets.map(t => t.testamentaryValue)),
             fatorQuota: fatoresDeReducao.quota,

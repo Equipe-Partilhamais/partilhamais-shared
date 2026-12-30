@@ -75,6 +75,15 @@ export interface PartitionLiabilityInput {
     assetLinks?: Array<{ assetId: string; deductedValue: number }> | null;
 }
 
+/** Base de uma quota testamentária: a herança inteira ou só a parte disponível. */
+export type BaseDaQuotaTestamentaria = 'ESTATE' | 'AVAILABLE';
+
+export interface PartitionTestamentaryQuotaInput {
+    id: string;
+    basis: BaseDaQuotaTestamentaria;
+    percentage: number;
+}
+
 export interface PartitionHeirInput {
     id: string;
     name: string;
@@ -86,6 +95,11 @@ export interface PartitionHeirInput {
     parentId?: string | null;
     testamentaryMode?: 'PERCENTAGE_OF_ESTATE' | 'SPECIFIC_ASSETS' | null;
     testamentaryPercentage?: number | null;
+    /**
+     * Quotas do testamento, uma por disposição. Presente (mesmo vazia), substitui o par
+     * `testamentaryMode: PERCENTAGE_OF_ESTATE` + `testamentaryPercentage`; soma-se aos legados.
+     */
+    testamentaryQuotas?: PartitionTestamentaryQuotaInput[] | null;
     successionExclusion?: SuccessionExclusion | null;
     ascendantLine?: 'PATERNA' | 'MATERNA' | null;
     siblingBond?: 'BILATERAL' | 'UNILATERAL' | null;
@@ -109,6 +123,12 @@ export interface PartitionDeceasedInput {
     spouseQualification?: Partial<PartitionHeirInput> | null;
 }
 
+/**
+ * Natureza jurídica do que alguém recebe acima do quinhão, declarada pelo advogado:
+ * GIFT = excesso gratuito (doação); PAID = torna onerosa; REVIEW ou ausente = a classificar.
+ */
+export type ExcessTreatment = 'GIFT' | 'PAID' | 'REVIEW';
+
 export interface PartitionSettingsInput {
     applyInventoryDiscount?: boolean | null;
     /** UF do processo (inventário/arrolamento/escritura). */
@@ -116,6 +136,9 @@ export interface PartitionSettingsInput {
     itcdMovableState?: UF | null;
     donationState?: UF | null;
     assetValuationBasis?: AssetValuationBasis | null;
+    excessTreatment?: ExcessTreatment | null;
+    /** Isenção ou dedução comprovada pelo advogado, em reais da base do ITCD causa mortis, por UF. */
+    confirmedTaxDeductions?: Partial<Record<UF, number>> | null;
 }
 
 /** Revisão de integração: que bens entram — todos, ou só os marcados para a partilha oficial. */
@@ -223,7 +246,8 @@ export interface PartitionTarget {
     allocatedValue: number;
     excessValue: number;
     underValue: number;
-    excessTax: number;
+    /** ITCD sobre o excesso recebido; `null` = ainda não apurável (ver `excessoDeQuinhao`). */
+    excessTax: number | null;
     /**
      * CALC-08: fração do monte (`theoreticalValue / successionBase`) como razão — "1/7" em vez de
      * "14,2857%". `null` quando o quinhão depende de valor e não tem razão de denominador
@@ -244,6 +268,8 @@ export interface PartitionTarget {
 export interface PartitionItcdStateBreakdown {
     state: UF;
     taxBase: number;
+    /** Dedução ou isenção comprovada pelo advogado, já descontada de `taxBase`. */
+    abatimentoConfirmado: number;
     taxAmount: number;
     registryFee: number;
     assetCount: number;
@@ -288,6 +314,9 @@ export interface DisposicaoTestamentaria {
     tipo: 'QUOTA' | 'LEGADO';
     /** Quota: o percentual do testamento. Legado: `null` (ver `itens`). */
     percentual: number | null;
+    /** Quota vinda de `testamentaryQuotas`: a disposição de origem e a base do percentual. */
+    quotaId?: string;
+    base?: BaseDaQuotaTestamentaria;
     /** Valor que conta para a inoficiosidade (quota: % da herança líquida; legado: valor válido, art. 1.914). */
     dispostoLiquido: number;
     /** Valor na partilha antes da quitação (quota: % do monte bruto; legado: igual ao líquido). */
@@ -369,6 +398,14 @@ export type CodigoAvisoCalculo =
     | 'COMPETENCIA_INDETERMINADA'
     /** CALC-03: doação por excesso de quinhão com competência estimada. */
     | 'COMPETENCIA_DOACAO_ESTIMADA'
+    /** Excesso de quinhão sem natureza declarada: ITCD a apurar, e não zero. */
+    | 'EXCESSO_A_CLASSIFICAR'
+    /** Excesso com bens ainda sem destino: o valor é provisório e o ITCD dele, a apurar. */
+    | 'EXCESSO_COM_PARTILHA_INCOMPLETA'
+    /** Excesso compensado por torna: não há doação. */
+    | 'EXCESSO_ONEROSO'
+    /** Dedução informada pelo advogado maior que a base da UF. */
+    | 'ABATIMENTO_MAIOR_QUE_A_BASE'
     /** CALC-04: legítima/disponível calculadas sobre o monte líquido do passivo do espólio. */
     | 'LEGITIMA_SOBRE_MONTE_LIQUIDO'
     /** CALC-04: testamento excede a disponível líquida; já reduzido, mas a minuta precisa dizer. */
@@ -451,6 +488,20 @@ export interface PartitionDonationEvent {
     calculationMemory?: ItcdCalculationMemory[];
 }
 
+/**
+ * SEM_EXCESSO: ninguém recebe acima do quinhão. ONEROSO: torna, sem ITCD. GRATUITO: doação, com
+ * ITCD apurado. As outras duas são impossibilidade momentânea de apurar, nunca imposto zero.
+ */
+export type SituacaoDoExcesso = 'SEM_EXCESSO' | 'GRATUITO' | 'ONEROSO' | 'A_CLASSIFICAR' | 'PARTILHA_INCOMPLETA';
+
+export interface ApuracaoDoExcesso {
+    situacao: SituacaoDoExcesso;
+    /** Soma do que foi recebido acima dos quinhões. */
+    valor: number;
+    /** = `totalExcessTax`. */
+    itcd: number | null;
+}
+
 export interface PartitionResult {
     totalAssets: number;
     totalLiabilities: number;
@@ -473,7 +524,10 @@ export interface PartitionResult {
     /** Monte partilhável (herança física menos meação). Nome mantido por compatibilidade. */
     taxBase: number;
     taxAmount: number;
-    totalExcessTax: number;
+    /** ITCD sobre excesso de quinhão. `null` = A APURAR, que é diferente de 0 (não incide). */
+    totalExcessTax: number | null;
+    /** Natureza do excesso e por que o ITCD dele foi, ou não, apurado. */
+    excessoDeQuinhao: ApuracaoDoExcesso;
     pendingEstateLiabilitiesTotal: number;
     projectedNetEstate: number;
     discountsApplied: string[];
@@ -526,6 +580,11 @@ export interface PartitionResult {
     testamento: {
         /** = `disposablePortion`. */
         disponivel: number;
+        /**
+         * Base da quota "X% da parte disponível": a disponível havendo herdeiro necessário; sem ele,
+         * o monte líquido inteiro (CC, art. 1.789).
+         */
+        baseDaParteDisponivel: number;
         /** Total disposto em valor líquido, já com art. 1.914 e dívida (= `testamentaryTotal`). */
         dispostoLiquido: number;
         /** Soma do que ficou com os beneficiários depois da redução (bruto; = Σ targets[].testamentaryValue). */

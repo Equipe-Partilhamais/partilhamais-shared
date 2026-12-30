@@ -105,6 +105,7 @@ describe('CALC-06 — no resultado da partilha (tela e DOCX) e na minuta', () =>
     it('a doação por excesso de quinhão em UF divergente também trava a minuta', () => {
         const r = calculatePartition(
             caso({
+                settings: { excessTreatment: 'GIFT' },
                 deceased: { lastResidenceState: 'MG' },
                 heirs: [filho('c1', { residenceState: 'MG' }), filho('c2', { residenceState: 'SE' })],
                 assets: [conta('conta', 200_000, { assignments: [{ personId: 'c1', percentage: 100, value: 200_000 }] })],

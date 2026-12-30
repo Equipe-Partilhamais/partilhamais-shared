@@ -22,6 +22,7 @@ describe('mutações que sobreviveram', () => {
     it('doação por excesso com domicílio do doador vazio: aviso COMPETENCIA_DOACAO_ESTIMADA, que trava a minuta', () => {
         const r = calculatePartition(
             caso({
+                settings: { excessTreatment: 'GIFT' },
                 heirs: [filho('c1', { residenceState: 'MG' }), filho('c2')],
                 assets: [conta('conta', 200_000, { assignments: [{ personId: 'c1', percentage: 100 }] })],
             })

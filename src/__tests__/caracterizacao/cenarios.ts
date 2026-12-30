@@ -298,11 +298,12 @@ export const CENARIOS: Cenario[] = [
         id: 'testamento-legado-excessivo',
         descricao: 'legado de bem específico de R$ 700 mil num monte de R$ 1 milhão, 1 filho',
         entrada: caso({
+            settings: { excessTreatment: 'GIFT' },
             deceased: { hasWill: true },
             heirs: [filho('f1'), { id: 't1', name: 'Legatário', type: 'TESTAMENTARIO', testamentaryMode: 'SPECIFIC_ASSETS' }],
             assets: [
                 bem('legado', 700_000, { assignments: [{ personId: 't1', percentage: 100, value: 700_000, lockReason: 'TESTAMENT' }] }),
-                bem('outro', 300_000),
+                bem('outro', 300_000, { assignments: [{ personId: 'f1', percentage: 100, value: 300_000 }] }),
             ],
         }),
     },
@@ -488,6 +489,7 @@ export const CENARIOS: Cenario[] = [
         id: 'doacao-excesso-movel',
         descricao: 'conta de R$ 200 mil atribuída inteira a um de 2 filhos (doador em RJ)',
         entrada: caso({
+            settings: { excessTreatment: 'GIFT' },
             heirs: [filho('c1', { residenceState: 'MG' }), filho('c2', { residenceState: 'RJ' })],
             assets: [conta('conta', 200_000, { assignments: [{ personId: 'c1', percentage: 100, value: 200_000 }] })],
         }),
@@ -496,6 +498,7 @@ export const CENARIOS: Cenario[] = [
         id: 'doacao-excesso-imovel-e-movel',
         descricao: 'imóvel na BA e conta atribuídos a um de 2 filhos',
         entrada: caso({
+            settings: { excessTreatment: 'GIFT' },
             heirs: [filho('c1', { residenceState: 'MG' }), filho('c2', { residenceState: 'RJ' })],
             assets: [
                 bem('imv', 100_000, { state: 'BA', assignments: [{ personId: 'c1', percentage: 100, value: 100_000 }] }),
@@ -507,6 +510,7 @@ export const CENARIOS: Cenario[] = [
         id: 'doacao-doador-exterior',
         descricao: 'doador no exterior: competência do domicílio do donatário (art. 159, IV)',
         entrada: caso({
+            settings: { excessTreatment: 'GIFT' },
             heirs: [filho('c1', { residenceState: 'MG' }), filho('c2', { domiciledAbroad: true })],
             assets: [conta('conta', 200_000, { assignments: [{ personId: 'c1', percentage: 100, value: 200_000 }] })],
         }),
@@ -515,6 +519,7 @@ export const CENARIOS: Cenario[] = [
         id: 'doacao-AL-tabela-propria',
         descricao: 'excesso de quinhão em imóvel em AL (tabela própria de doação)',
         entrada: caso({
+            settings: { excessTreatment: 'GIFT' },
             heirs: doisFilhos,
             assets: [bem('imv', 400_000, { state: 'AL', assignments: [{ personId: 'f1', percentage: 100, value: 400_000 }] })],
         }),
