@@ -22,7 +22,7 @@ import {
 import { isAssetAbroad, ITCD_COMPETENCE_RULES, resolveAssetItcdCompetence } from './competencia';
 import { isAssetIncludedInOfficialPartition, montarConjugeDaEntrada } from './entrada';
 import { arredondarResultadoItcd, calcularItcdDaUf } from './itcdPorBeneficiario';
-import { baseSoPeloCtn, getPerfilItcdUf, situacaoDaVigencia, SituacaoTabelaItcd, tabelaForaDaVigencia } from '../itcdStrategies/perfilUf';
+import { baseSoPeloCtn, exigeConfirmacaoNaMinuta, getPerfilItcdUf, situacaoDaVigencia, SituacaoTabelaItcd, tabelaForaDaVigencia } from '../itcdStrategies/perfilUf';
 import {
     avisoAbatimentoControvertido,
     avisoDividasNaoAbatidas,
@@ -71,10 +71,8 @@ import {
 // que já divergiam. As decisões de reconciliação estão marcadas com "RECONCILIADO".
 
 const CODIGO_DA_SITUACAO: Record<SituacaoTabelaItcd, CodigoAvisoCalculo> = {
-    DIVERGENCIA_CONHECIDA: 'TABELA_DIVERGENCIA_CONHECIDA',
     PESQUISADA: 'TABELA_PESQUISADA_NAO_CONFERIDA',
-    FAIXAS_ESTIMADAS: 'TABELA_FAIXAS_ESTIMADAS',
-    REFERENCIA: 'TABELA_REFERENCIA',
+    EM_REVISAO: 'TABELA_EM_REVISAO',
 };
 
 /** Chave interna da massa de bens cujo ITCD é apurado por sucessor (nunca sai no resultado). */
@@ -86,7 +84,8 @@ const PELO_SUCESSOR = '*SUCESSOR' as UF;
 // 2026.12.23.1: tabela do CE pela Lei nº 15.812/2015 e fato gerador posterior à revogação da lei.
 // 2026.12.29.1: excesso de quinhão só é doação quando declarado; quotas testamentárias por base;
 // abatimento comprovado do ITCD.
-export const PARTITION_ENGINE_VERSION = 'shared-partilha-2026.12.29.1';
+// 2026.12.30.1: ITCD das 27 UFs por tabela com vigência, norma e artigo; isenções por valor.
+export const PARTITION_ENGINE_VERSION = 'shared-partilha-2026.12.30.1';
 
 const DEFAULT_SETTINGS: PartitionSettingsInput = {
     applyInventoryDiscount: false,
@@ -1076,7 +1075,7 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
 
     const itcdNaLeitura = (state: UF, leitura: LeituraDaBase) => {
         const { quanto, total, semDono } = montarUfComSucessores(state, leitura);
-        const comuns = { state, perfil: getPerfilItcdUf(state), settings: itcdSettings, deathDate, taxType: 'CAUSA_MORTIS' as const };
+        const comuns = { state, perfil: getPerfilItcdUf(state, deathDate), settings: itcdSettings, deathDate, taxType: 'CAUSA_MORTIS' as const };
         const itcd =
             total > 0
                 ? calcularItcdDaUf({
@@ -1105,7 +1104,7 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
 
     const itcdBreakdown: PartitionItcdStateBreakdown[] = Array.from(ufsComItcd)
         .map((state): PartitionItcdStateBreakdown | null => {
-            const perfil = getPerfilItcdUf(state);
+            const perfil = getPerfilItcdUf(state, deathDate);
             const leitura: LeituraDaBase = perfil.abateDividas === false ? 'BRUTA' : perfil.abateDividas === true ? 'INTEGRAL' : 'TRATAMENTO';
             const adotada = itcdNaLeitura(state, leitura);
             const bruta = itcdNaLeitura(state, 'BRUTA');
@@ -1246,7 +1245,8 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
                 fiscalUnitUsed: itcd.fiscalUnitUsed,
                 competenceRules,
                 competenciaIndeterminada: indeterminados.length > 0 || sucessoresIndeterminados.length > 0,
-                calculoIndeterminado: tabelaForaDaVigencia(itcd.vigencia),
+                calculoIndeterminado: tabelaForaDaVigencia(itcd.vigencia) || itcd.semUnidadeFiscal,
+                semUnidadeFiscal: itcd.semUnidadeFiscal,
                 vigenciaDesde: itcd.vigenciaDesde,
                 ...(itcd.vigencia === 'POSTERIOR' ? { tabelaRevogadaEm: perfil.revogadaEm } : {}),
                 baseDeCalculo: itcd.baseDeCalculo,
@@ -1334,7 +1334,7 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
                 if (transfer <= 1) continue;
                 const donorDom = getDomicile(donor.personId);
 
-                const sliceByState = new Map<UF, { value: number; legalText: string; warning?: string; motivo?: MotivoCompetenciaEstimada }>();
+                const sliceByState = new Map<UF, { value: number; valorMovel: number; legalText: string; warning?: string; motivo?: MotivoCompetenciaEstimada }>();
                 currentAssets.forEach(asset => {
                     const slice = transfer * (getAssetNetValueForRateio(asset) / partitionedPatrimony);
                     if (slice <= 0) return;
@@ -1368,8 +1368,9 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
                         motivo = 'DOADOR_E_DONATARIO_NO_EXTERIOR';
                     }
 
-                    const cur = sliceByState.get(state) || { value: 0, legalText, warning, motivo };
+                    const cur = sliceByState.get(state) || { value: 0, valorMovel: 0, legalText, warning, motivo };
                     cur.value += slice;
+                    if (asset.type !== 'IMOVEL') cur.valorMovel += slice;
                     if (warning) cur.warning = warning;
                     if (motivo) cur.motivo = motivo;
                     sliceByState.set(state, cur);
@@ -1379,7 +1380,9 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
                     if (meta.value <= 1) return;
                     // CALC-08: valor doado e ITCD da doação a centavo.
                     const valorDoado = roundMoney(meta.value);
-                    const tax = arredondarResultadoItcd(calculateItcdForState(state, valorDoado, itcdSettings, deathDate, 'DOACAO'));
+                    const tax = arredondarResultadoItcd(calculateItcdForState(state, valorDoado, itcdSettings, deathDate, 'DOACAO', {
+                        parcelaDeMoveis: meta.valorMovel / meta.value,
+                    }));
                     donationBreakdown.push({
                         donorId: donor.personId,
                         donorName: donor.personName,
@@ -1394,6 +1397,8 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
                         // declarassem: a tela lia "sem carimbo" e tratava como não conferida.
                         confiabilidade: tax.confiabilidade,
                         situacaoTabela: tax.situacaoTabela,
+                        calculoIndeterminado: tabelaForaDaVigencia(tax.vigencia) || !!tax.semUnidadeFiscal,
+                        semUnidadeFiscal: !!tax.semUnidadeFiscal,
                         // Revisão 4: marca própria no evento — o app cruzava o aviso por UF e pessoas.
                         competenciaEstimada: !!meta.motivo,
                         motivoCompetenciaEstimada: meta.motivo,
@@ -1460,7 +1465,7 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
     }
 
     // CALC-06: uma ressalva por UF usada (causa mortis ou doação), na situação da tabela dela. A
-    // divergência conhecida trava a minuta: o número sabidamente não é o da lei.
+    // tabela em revisão trava a minuta; a pesquisada só informa que falta a assinatura.
     const ufsNaoHomologadas = new Set<UF>([
         ...itcdBreakdown.filter(i => i.confiabilidade !== 'HOMOLOGADA').map(i => i.state),
         ...donationBreakdown.filter(e => e.confiabilidade !== 'HOMOLOGADA').map(e => e.donorState),
@@ -1468,12 +1473,11 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
     Array.from(ufsNaoHomologadas)
         .sort()
         .forEach(uf => {
-            const perfil = getPerfilItcdUf(uf);
+            const perfil = getPerfilItcdUf(uf, deathDate);
             avisos.push({
                 codigo: CODIGO_DA_SITUACAO[perfil.situacaoTabela],
                 categoria: 'TABELA_NAO_HOMOLOGADA',
-                // Revisão: faixas estimadas também travam a minuta — o número não tem fonte legal.
-                gravidade: perfil.situacaoTabela === 'DIVERGENCIA_CONHECIDA' || perfil.situacaoTabela === 'FAIXAS_ESTIMADAS' ? 'EXIGE_CONFIRMACAO' : 'ATENCAO',
+                gravidade: exigeConfirmacaoNaMinuta(uf, deathDate) ? 'EXIGE_CONFIRMACAO' : 'INFORMATIVO',
                 mensagem: avisoTabelaPorSituacao(uf, perfil),
                 fundamento: perfil.fonteSituacao,
                 ufs: [uf],
@@ -1484,41 +1488,37 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
     const ufsDoItcd = itcdBreakdown.map(i => i.state);
 
     // (c) vigência registrada da tabela x data do fato gerador, causa mortis e doação.
-    const vigenciaDaDoacao = (state: UF) => calculateItcdForState(state, 0, itcdSettings, deathDate, 'DOACAO');
-    const ufsForaDaVigencia = Array.from(new Set([
-        ...itcdBreakdown.filter(i => i.calculoIndeterminado).map(i => i.state),
-        ...donationBreakdown.map(e => e.donorState).filter(state => tabelaForaDaVigencia(vigenciaDaDoacao(state).vigencia)),
-    ])).sort();
+    const ufsApuradas = Array.from(new Set([...ufsDoItcd, ...donationBreakdown.map(e => e.donorState)])).sort();
+    const ufsForaDaVigencia = ufsApuradas.filter(state => tabelaForaDaVigencia(situacaoDaVigencia(state, deathDate)));
     ufsForaDaVigencia.forEach(state => {
-        const perfil = getPerfilItcdUf(state);
+        const perfil = getPerfilItcdUf(state, deathDate);
         avisos.push({
             codigo: 'TABELA_FORA_DA_VIGENCIA',
             categoria: 'TABELA_NAO_HOMOLOGADA',
             gravidade: 'EXIGE_CONFIRMACAO',
             mensagem: avisoForaDaVigencia(state, perfil, deathDate!),
-            fundamento: situacaoDaVigencia(state, deathDate) === 'POSTERIOR' ? perfil.fonteRevogacao : perfil.fonteVigencia,
+            fundamento: perfil.fonteSituacao,
             ufs: [state],
         });
     });
-    const ufsSemDataParaVigencia = Array.from(new Set([...ufsDoItcd, ...donationBreakdown.map(e => e.donorState)]))
-        .filter(state => situacaoDaVigencia(state, deathDate) === 'SEM_DATA')
-        .sort();
+    const ufsSemDataParaVigencia = ufsApuradas.filter(state => situacaoDaVigencia(state, deathDate) === 'SEM_DATA');
     ufsSemDataParaVigencia.forEach(state => {
-        const perfil = getPerfilItcdUf(state);
+        const perfil = getPerfilItcdUf(state, deathDate);
         avisos.push({
             codigo: 'VIGENCIA_TABELA_NAO_CONFERIDA',
             categoria: 'TABELA_NAO_HOMOLOGADA',
             gravidade: 'ATENCAO',
-            mensagem: avisoVigenciaSemData(state, perfil.vigenciaDesde!, perfil.fonteVigencia),
-            fundamento: perfil.fonteVigencia,
+            mensagem: avisoVigenciaSemData(state),
+            fundamento: perfil.fonteSituacao,
             ufs: [state],
         });
     });
 
-    // Unidade fiscal que não cobre a data do fato gerador: pode trocar a faixa (RJ, RS, CE, MT).
+    // Unidade fiscal que não cobre a data do fato gerador: pode trocar a faixa.
+    // UF em revisão por não ter índice nenhum (AP) já tem o aviso próprio.
     const ufsComIndiceForaDaVigencia = Array.from(new Set([
         ...itcdBreakdown.filter(i => i.fiscalUnitUsed?.outdated).map(i => i.state),
-        ...donationBreakdown.map(e => e.donorState).filter(state => vigenciaDaDoacao(state).fiscalUnitUsed?.outdated),
+        ...donationBreakdown.filter(e => e.semUnidadeFiscal && e.situacaoTabela !== 'EM_REVISAO').map(e => e.donorState),
     ])).sort();
     if (ufsComIndiceForaDaVigencia.length > 0) {
         avisos.push({
@@ -1674,7 +1674,7 @@ function calcular(data: PartitionInput | null | undefined, semPassivo: boolean):
         estateSettlementItems: [],
         assetDebtSummary,
         liabilityReport: buildLiabilityReport(normalizedLiabilities),
-        itcdIndeterminado: itcdBreakdown.some(i => i.calculoIndeterminado) || ufsForaDaVigencia.length > 0,
+        itcdIndeterminado: [...itcdBreakdown, ...donationBreakdown].some(item => item.calculoIndeterminado),
         visao: { baseDeAvaliacao: valuationBasis, filtroDeBens, bensForaDaPartilha: bensForaDaPartilha.map(a => a.id).sort() },
         montes: {
             bensBrutos: somaReais(currentAssets.map(getAssetValue)),

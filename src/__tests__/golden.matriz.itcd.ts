@@ -8,7 +8,7 @@
 // −0,01 e o corte +0,01) e nas bases degeneradas × datas de fato gerador × flag de desconto.
 
 import { UF } from '../types';
-import { calculateItcdForState } from '../services/itcdStrategies';
+import { calculateItcdForState, LEIS_ITCD } from '../services/itcdStrategies';
 import { classifyItcdWarning, ItcdTaxType } from '../services/itcdStrategies';
 import { fiscalUnitsApi } from '../services/fiscalUnitsApi';
 import { formatCurrency } from '../utils/formatters';
@@ -24,46 +24,34 @@ export const TIPOS: ItcdTaxType[] = ['CAUSA_MORTIS', 'DOACAO'];
 
 // `undefined` é o caminho MAIS USADO em produção (o inventário nem sempre tem data do óbito
 // preenchida) e é justamente o que resolve a unidade fiscal pelo último ponto da série.
-// As demais cobrem: antes do início da série, dentro da vigência, e ano posterior a ela.
+// As demais cobrem: antes do início da série, dentro da vigência, e as tabelas que começam em 2027.
 export const DATAS_FATO_GERADOR: (string | undefined)[] = [
     undefined,
     '2024-06-10',
     '2025-03-20',
     '2026-02-01',
+    '2027-05-01',
 ];
 
 export const DESCONTOS: boolean[] = [false, true];
 
 const centavos = (valor: number): number => Math.round(valor * 100) / 100;
 
-// Data usada SÓ para converter em reais os cortes expressos em unidade fiscal. É fixa de
-// propósito: se a série de índices ganhar um ponto novo, a matriz inteira não se desloca
-// sozinha — mudam apenas os vetores das datas afetadas, que é o diff que se quer ler.
-const DATA_REFERENCIA_DOS_CORTES = '2025-06-15';
+// Data usada SÓ para converter em reais os cortes expressos em unidade fiscal. É fixa de propósito:
+// índice novo na série não desloca a matriz inteira, muda apenas os vetores das datas afetadas.
+const DATA_REFERENCIA_DOS_CORTES = '2026-06-15';
 
-// Cortes de faixa lidos das estratégias em `src/services/itcdStrategies/states/`. É um
-// ESPELHO, não a fonte: mudou faixa lá, atualize aqui e regere — o diff dos vetores mostra
-// quanto imposto a mudança moveu, caso a caso.
-const CORTES_EM_REAIS: { [uf: string]: number[] } = {
-    AL: [25000, 150000, 300000],
-    AM: [100000, 400000],
-    AP: [100000, 400000],
-    BA: [100000, 200000, 300000],
-    DF: [1000000, 2000000],
-    PE: [80000, 350000, 550000, 750000],
-    RO: [100000, 300000],
-    SC: [20000, 50000, 150000],
-    TO: [100000, 400000, 800000],
-};
-
-// Cortes que a estratégia enquadra na unidade fiscal da UF (UFIRCE, UPF, UFIR-RJ, UFEMG).
-// Viram reais pelo valor do índice — por isso o corte em R$ muda quando o índice muda.
-const CORTES_EM_UNIDADES: { [uf: string]: number[] } = {
-    CE: [7000, 10000, 20000, 25000, 40000, 150000, 250000], // isenção + união dos cortes de causa mortis e de doação
-    MT: [1500, 4000, 8000, 16000],
-    MG: [90000], // limite do desconto de 50% da doação (art. 23-A)
-    RJ: [70000, 100000, 200000, 300000, 400000],
-    RS: [2000, 10000, 30000, 50000], // união dos cortes de causa mortis e de doação
+/** Limites de faixa e de isenção de todas as tabelas da UF, em reais. */
+const cortesDaLei = (uf: UF): number[] => {
+    const valorDaUnidade = fiscalUnitsApi.getUnit(uf, DATA_REFERENCIA_DOS_CORTES)?.value;
+    return LEIS_ITCD[uf].tabelas
+        .flatMap(tabela => [tabela.causaMortis, tabela.doacao])
+        .flatMap(({ faixas, emUnidadeFiscal, isencao }) => [
+            ...faixas.map(faixa => ({ limite: faixa.ate, emUnidade: !!emUnidadeFiscal })),
+            ...(isencao ? [isencao.limite, isencao.deduzAte ?? isencao.limite].map(limite => ({ limite, emUnidade: isencao.emUnidadeFiscal ?? !!emUnidadeFiscal })) : []),
+        ])
+        .filter(({ limite, emUnidade }) => limite > 0 && limite !== Infinity && (!emUnidade || valorDaUnidade))
+        .map(({ limite, emUnidade }) => centavos(limite * (emUnidade ? valorDaUnidade! : 1)));
 };
 
 // Zero, o menor valor representável em centavos, o menor inteiro e um espólio grande: é onde
@@ -75,23 +63,10 @@ const BASES_DEGENERADAS = [0, 0.01, 1, 50000000];
 const BASES_COMUNS = [100000, 1000000, 10000000];
 
 export const basesDaUf = (uf: UF): number[] => {
-    const cortes = [...(CORTES_EM_REAIS[uf] || [])];
-
-    (CORTES_EM_UNIDADES[uf] || []).forEach(emUnidades => {
-        const unidade = fiscalUnitsApi.getUnit(uf, DATA_REFERENCIA_DOS_CORTES);
-        if (!unidade) {
-            throw new Error(
-                `A matriz dourada espera série de unidade fiscal para ${uf} (cortes em unidade), ` +
-                    'mas fiscalUnitsApi não tem nenhuma. Ajuste a matriz ou a série.'
-            );
-        }
-        cortes.push(centavos(emUnidades * unidade.value));
-    });
-
     const bases = new Set<number>([...BASES_DEGENERADAS, ...BASES_COMUNS]);
     // O corte exato e os dois vizinhos de 1 centavo: é a fronteira da faixa que precisa ficar
     // travada, porque é onde um `<=` virando `<` muda o imposto sem mudar mais nada.
-    cortes.forEach(corte => {
+    cortesDaLei(uf).forEach(corte => {
         bases.add(centavos(corte - 0.01));
         bases.add(centavos(corte));
         bases.add(centavos(corte + 0.01));
@@ -130,7 +105,8 @@ export const combinacoesItcd = (): CombinacaoItcd[] => {
         basesDaUf(uf).forEach(base => {
             TIPOS.forEach(tipo => {
                 DATAS_FATO_GERADOR.forEach(dataFatoGerador => {
-                    DESCONTOS.forEach(aplicaDesconto => {
+                    // Só MG tem desconto; nas demais UFs, uma base basta para provar que o pedido é ignorado.
+                    DESCONTOS.filter(aplicaDesconto => !aplicaDesconto || uf === 'MG' || base === 1000000).forEach(aplicaDesconto => {
                         combinacoes.push({ uf, tipo, base, dataFatoGerador, aplicaDesconto });
                     });
                 });
@@ -175,7 +151,7 @@ export const vetorItcd = (c: CombinacaoItcd): VetorGolden => {
         // o texto de um aviso sem mudar o marcador reclassifica a ressalva em silêncio.
         categoriasAviso: classifyItcdWarning(resultado.warningMessage),
         pendenciaHomologacao: ouNulo(resultado.pendenciaHomologacao),
-        // CALC-06: em que situação a tabela está (pesquisada, divergente, estimada, referência).
+        // CALC-06: em que situação a tabela está (pesquisada na lei ou em revisão).
         situacaoTabela: ouNulo(resultado.situacaoTabela),
         // Revisão: vigência registrada da tabela frente à data do fato gerador (ANTERIOR = indeterminado).
         vigencia: ouNulo(resultado.vigencia),

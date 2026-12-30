@@ -149,12 +149,11 @@ describe('AL — CTE/AL art. 168 (red. Lei nº 9.440/2024)', () => {
 describe('as UFs corrigidas continuam NÃO homologadas', () => {
     // Corrigir a alíquota não assina a conferência. Se este teste cair, alguém preencheu
     // `conferidaPor`/`conferidaEm` sem advogado ter lido a lei — foi o pior defeito da auditoria.
-    it.each(['GO', 'PB', 'RS', 'BA', 'AL'])('%s sai como NAO_CONFIGURADA e com ressalva', uf => {
+    it.each(['GO', 'PB', 'RS', 'BA', 'AL'])('%s sai como NAO_CONFIGURADA e com a pendência da assinatura', uf => {
         (['CAUSA_MORTIS', 'DOACAO'] as const).forEach(tipo => {
             const resultado = calculateItcdForState(uf as any, 1_000_000, SETTINGS, OBITO, tipo);
             expect(resultado.confiabilidade).toBe('NAO_CONFIGURADA');
             expect(resultado.pendenciaHomologacao).toBeTruthy();
-            expect(resultado.warningMessage).toContain('não está homologada no PartilhaMais');
         });
     });
 });

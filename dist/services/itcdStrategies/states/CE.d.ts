@@ -1,2 +1,2 @@
-import { ItcdStrategy } from '../types';
-export declare const CEStrategy: ItcdStrategy;
+import { LeiItcdUf } from '../tabelas';
+export declare const CE: LeiItcdUf;

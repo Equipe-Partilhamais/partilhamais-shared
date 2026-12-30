@@ -32,13 +32,13 @@ describe('séries de unidades fiscais — resolução por competência', () => {
 
 describe('buracos na série mensal', () => {
     it('mês sem valor publicado sai marcado, e não com o valor do mês anterior em silêncio', () => {
-        // Só jan e dez/2025 foram levantados para a UPF/MT: junho é buraco.
-        const buraco = fiscalUnitsApi.getUnit('MT', '2025-06-15')!;
+        // A UPF/AP de janeiro de 2027 ainda não tinha sido publicada em 30/12/2026.
+        const buraco = fiscalUnitsApi.getUnit('AP', '2027-01-15')!;
 
         expect(buraco.lacunaNaSerie).toBe(true);
         expect(buraco.outdated).toBe(true);
-        expect(buraco.vigenciaInicio).toBe('2025-01-01');
-        expect(buraco.source).toContain('SÉRIE MENSAL SEM VALOR PARA 06/2025');
+        expect(buraco.vigenciaInicio).toBe('2026-12-01');
+        expect(buraco.source).toContain('SÉRIE MENSAL SEM VALOR PARA 01/2027');
     });
 
     it('mês com valor próprio não é tratado como buraco', () => {
@@ -50,39 +50,25 @@ describe('buracos na série mensal', () => {
     });
 
     it('o motor avisa quando o óbito cai em mês sem índice', () => {
-        // Era este o silêncio: com um ponto por ano, o óbito de junho/2025 saía com o índice de
-        // janeiro e sem ressalva nenhuma, mudando a faixa do imposto sem ninguém perceber.
-        const emBuraco = calculateItcdForState('MT', 1_000_000, {}, '2025-06-15', 'CAUSA_MORTIS');
-        const emMesPublicado = calculateItcdForState('MT', 1_000_000, {}, '2026-09-15', 'CAUSA_MORTIS');
+        const emBuraco = calculateItcdForState('AP', 1_000_000, {}, '2027-01-15', 'CAUSA_MORTIS');
+        const emMesPublicado = calculateItcdForState('AP', 1_000_000, {}, '2026-09-15', 'CAUSA_MORTIS');
 
         expect(emBuraco.fiscalUnitUsed!.outdated).toBe(true);
+        expect(emBuraco.semUnidadeFiscal).toBe(true);
         expect(emBuraco.warningMessage).toContain('não cobre a data do fato gerador');
         expect(emMesPublicado.warningMessage).not.toContain('não cobre a data do fato gerador');
     });
 
     it('lista os meses sem vigência do ano, para a série mensal', () => {
-        // Sergipe tem um único ponto (set/2026): os outros onze meses são buraco declarado.
-        expect(fiscalUnitsApi.listLacunasMensais('SE', 2026)).toEqual([
-            '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06',
-            '2026-07', '2026-08', '2026-10', '2026-11', '2026-12',
-        ]);
-        expect(fiscalUnitsApi.listLacunasMensais('MT', 2026)).toEqual(['2026-10', '2026-11', '2026-12']);
+        expect(fiscalUnitsApi.listLacunasMensais('SE', 2025)).toEqual([]);
+        expect(fiscalUnitsApi.listLacunasMensais('AP', 2027)).toContain('2027-01');
+        expect(fiscalUnitsApi.listLacunasMensais('MT', 2026)).toEqual([]);
         // Série anual não tem competência mensal a cobrar.
         expect(fiscalUnitsApi.listLacunasMensais('RJ', 2026)).toEqual([]);
     });
 });
 
 describe('índice defasado mudava a faixa do imposto', () => {
-    it('MT: com a UPF de set/2026 o acervo de R$ 1 milhão cai da faixa de 4% para a de 2%', () => {
-        // Com a UPF parada em 239,51 a base dava 4.175 UPF (faixa de 4% = R$ 40.000).
-        // Com 263,97 dá 3.788 UPF, dentro da faixa de 2%.
-        const resultado = calculateItcdForState('MT', 1_000_000, {}, '2026-09-15', 'CAUSA_MORTIS');
-
-        expect(resultado.fiscalUnitUsed!.value).toBe(263.97);
-        expect(resultado.taxAmount).toBeCloseTo(20_000, 2);
-        expect(resultado.effectiveRate).toBeCloseTo(0.02, 10);
-    });
-
     it('RJ: com a UFIR-RJ de 2026 o acervo de R$ 950 mil fica na faixa de 5%, não na de 6%', () => {
         // 950.000 / 4,65 = 204.301 UFIR (acima de 200.000, faixa de 6%).
         // 950.000 / 4,9604 = 191.518 UFIR, faixa de 5%.
@@ -104,34 +90,19 @@ describe('índice defasado mudava a faixa do imposto', () => {
     });
 });
 
-describe('UF sem índice em fonte oficial', () => {
-    it('AP não entrega valor nenhum e diz por quê', () => {
-        // O portal da SEFAZ-AP está com certificado vencido; inventar a UPF/AP converteria as
-        // faixas do ITCD com índice errado.
-        expect(fiscalUnitsApi.getUnit('AP', '2026-03-10')).toBeNull();
-        expect(fiscalUnitsApi.getAllUnits('2026-03-10').some(u => u.name === 'UPF/AP')).toBe(false);
-
-        const bloqueadas = fiscalUnitsApi.listSeriesBloqueadas();
-        expect(bloqueadas.map(item => item.uf)).toEqual(['AP']);
-        expect(bloqueadas[0].motivo).toContain('certificado TLS expirado');
-    });
-
-    it('requireUnit da UF bloqueada sai carimbado como índice indisponível', () => {
-        const unidade = fiscalUnitsApi.requireUnit('AP', { id: 'UPF_AP', name: 'UPF/AP', value: 0 }, '2026-03-10');
-
-        expect(unidade.indiceIndisponivel).toBe(true);
-        expect(unidade.outdated).toBe(true);
-        expect(unidade.conferida).toBe(false);
-        expect(unidade.source).toContain('ÍNDICE INDISPONÍVEL');
-        expect(unidade.source).toContain('NÃO serve de base de cálculo');
-    });
-
-    it('UF sem série cadastrada continua distinguível de UF bloqueada', () => {
-        const semSerie = fiscalUnitsApi.requireUnit('AC', { id: 'X', name: 'X', value: 1 }, '2026-03-10');
-
-        expect(semSerie.indiceIndisponivel).toBe(false);
-        expect(semSerie.outdated).toBe(true);
-        expect(semSerie.value).toBe(1);
+describe('índices lidos no ato oficial', () => {
+    it.each([
+        ['AP', '2025-01-15', 4.5751],
+        ['AP', '2025-12-31', 4.7065],
+        ['AP', '2026-03-01', 4.7211],
+        ['AP', '2026-12-30', 5.0671],
+        ['SE', '2025-06-15', 72.61],
+        ['SE', '2025-09-15', 75.19],
+        ['PA', '2027-05-01', 5.2571],
+        ['ES', '2027-05-01', 5.1669],
+        ['AL', '2027-05-01', 39.53],
+    ] as const)('%s em %s: %d', (uf, data, valor) => {
+        expect(fiscalUnitsApi.getUnit(uf, data)).toEqual(expect.objectContaining({ value: valor, outdated: false, lacunaNaSerie: false }));
     });
 
     it('RO deixou de ser bloqueada: a UPF/RO de 2026 está na SEFIN', () => {

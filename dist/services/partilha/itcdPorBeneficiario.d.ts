@@ -43,6 +43,8 @@ export interface ItcdUfCalculado {
     beneficiarios: ItcdBeneficiarioUf[];
     /** Havia base na UF e nenhum beneficiário para ratear: imposto 0 com aviso. */
     semBeneficiarios: boolean;
+    /** Falta o valor da unidade fiscal na data do fato gerador: imposto indeterminado. */
+    semUnidadeFiscal: boolean;
     /** Revisão (c): vigência registrada da tabela frente à data do fato gerador. */
     vigencia?: 'VIGENTE' | 'ANTERIOR' | 'POSTERIOR' | 'SEM_DATA';
     vigenciaDesde?: string;

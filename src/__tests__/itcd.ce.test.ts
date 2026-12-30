@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateItcdForState, classifyItcdWarning } from '../services/itcdStrategies';
+import { calculateItcdForState } from '../services/itcdStrategies';
 import { calculatePartition } from '../services/partilha/motor';
 import { ItcdTaxType } from '../services/itcdStrategies/types';
 import { bem, caso, filho } from './caracterizacao/cenarios';
@@ -13,29 +13,22 @@ const itcd = (base: number, tipo: ItcdTaxType = 'CAUSA_MORTIS', data: string | u
     calculateItcdForState('CE', base, { applyInventoryDiscount: false }, data, tipo);
 const emUfirce = (ufirces: number, tipo?: ItcdTaxType) => itcd(ufirces * UFIRCE_2026, tipo).taxAmount / UFIRCE_2026;
 
-describe('CE — causa mortis (art. 16, I) por decomposição em faixas (art. 17)', () => {
+describe('CE — causa mortis (art. 16, I) por decomposição em faixas (art. 17), depois da dedução de 7.000 Ufirces (art. 8º, § 1º)', () => {
     it.each([
-        [10_000, 200],      // 10.000 x 2%
-        [15_000, 400],      // 200 + 5.000 x 4% (exemplo do material de educação fiscal do CE)
-        [20_000, 600],      // 200 + 10.000 x 4%
-        [40_000, 1_800],    // 600 + 20.000 x 6%
-        [50_000, 2_600],    // 1.800 + 10.000 x 8%
+        [10_000, 60],       // 3.000 x 2%
+        [17_000, 200],      // 10.000 x 2%
+        [27_000, 600],      // 200 + 10.000 x 4%
+        [47_000, 1_800],    // 600 + 20.000 x 6%
+        [50_000, 2_040],    // 1.800 + 3.000 x 8%
     ])('%d UFIRCE pagam %d UFIRCE', (base, esperado) => {
         expect(emUfirce(base)).toBeCloseTo(esperado, 4);
     });
 
-    it('art. 8º, I, "a": isento até 7.000 UFIRCE, inclusive no limite exato; um centavo acima já paga', () => {
+    it('art. 8º, I, "a": isento até 7.000 UFIRCE, inclusive no limite exato; acima, só o excedente paga', () => {
         const limite = 44_091.04; // 7.000 x 6,29872
         expect(itcd(limite).taxAmount).toBe(0);
         expect(itcd(limite - 0.01).taxAmount).toBe(0);
-        expect(itcd(limite + 0.01).taxAmount).toBeCloseTo(881.82, 2); // 2% do quinhão inteiro
-    });
-
-    it('avisa que a isenção tem duas leituras, com o mesmo texto no quinhão isento e no tributado', () => {
-        const [isento, tributado] = [itcd(40_000), itcd(150_000)];
-        expect(isento.warningMessage).toBe(tributado.warningMessage);
-        expect(tributado.warningMessage).toContain('duas leituras');
-        expect(classifyItcdWarning(tributado.warningMessage)).toContain('BASE_CALCULO');
+        expect(itcd(limite + 0.01).taxAmount).toBeCloseTo(0, 2); // só o centavo excedente é tributado
     });
 
     it('cita a lei do ITCD, e não a do ICMS (Lei nº 12.670/1996)', () => {
@@ -63,26 +56,22 @@ describe('CE — partilha e vigência', () => {
         return { r, ce: r.itcdBreakdown.find(i => i.state === 'CE')! };
     };
 
-    it('imóvel de R$ 300.000 para dois filhos: R$ 10.441,54, e não os R$ 24.000,00 de antes', () => {
-        // 150.000 / 6,29872 = 23.814,3623 UFIRCE: 200 + 400 + 3.814,3623 x 6% = 828,8617 UFIRCE = R$ 5.220,77
+    it('imóvel de R$ 300.000 para dois filhos: R$ 5.953,22', () => {
+        // 150.000 / 6,29872 = 23.814,3623 UFIRCE, menos 7.000 = 16.814,3623: 200 + 6.814,3623 x 4% = 472,5745 UFIRCE = R$ 2.976,61
         const { ce } = partilha(OBITO);
-        expect(ce.taxAmount).toBeCloseTo(10_441.54, 2);
-        expect(ce.beneficiarios.map(b => b.taxAmount)).toEqual([5_220.77, 5_220.77]);
+        expect(ce.taxAmount).toBeCloseTo(5_953.22, 2);
+        expect(ce.beneficiarios.map(b => b.taxAmount)).toEqual([2_976.61, 2_976.61]);
         expect(ce.calculoIndeterminado).toBe(false);
         expect(ce.tabelaRevogadaEm).toBeUndefined();
     });
 
-    it('óbito na véspera da revogação usa a tabela; no dia dela ou depois, o cálculo é indeterminado', () => {
-        expect(partilha('2026-12-20').ce.calculoIndeterminado).toBe(false);
-        for (const data of ['2026-12-21', '2027-02-01']) {
-            const { r, ce } = partilha(data);
-            expect(ce.calculoIndeterminado).toBe(true);
-            expect(ce.tabelaRevogadaEm).toBe('2026-12-21');
-            const aviso = r.avisos.find(a => a.codigo === 'TABELA_FORA_DA_VIGENCIA')!;
-            expect(aviso.gravidade).toBe('EXIGE_CONFIRMACAO');
-            expect(aviso.mensagem).toContain('Lei nº 20.075');
-            expect(classifyItcdWarning(aviso.mensagem)).toContain('TABELA_NAO_HOMOLOGADA');
-        }
+    it('a lei nova vale para óbitos desde 01/01/2027; sem Ufirce publicada, o valor é só referência', () => {
+        expect(partilha('2026-12-31').ce.calculoIndeterminado).toBe(false);
+        const { r, ce } = partilha('2027-01-01');
+        expect(ce.legalText).toContain('20.075/2026');
+        expect(ce.calculoIndeterminado).toBe(true);
+        expect(ce.tabelaRevogadaEm).toBeUndefined();
+        expect(r.avisos.find(aviso => aviso.codigo === 'INDICE_FISCAL_FORA_DA_VIGENCIA')!.gravidade).toBe('EXIGE_CONFIRMACAO');
     });
 
     it('óbito anterior a 2016 continua indeterminado, pela lei anterior', () => {

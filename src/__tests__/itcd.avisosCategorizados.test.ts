@@ -1,56 +1,24 @@
 /**
- * Duas garantias que faltavam:
- *
- * 1. A ressalva do índice fiscal saía por `conferida === false`, com o campo OPCIONAL no tipo:
- *    a estratégia que esquecesse de propagá-lo perdia o aviso em silêncio (nem tsc nem suíte
- *    acusavam). Aqui todas as UFs que usam unidade fiscal são exercitadas, não só o RJ.
- * 2. Todos os avisos viajam no mesmo `warningMessage`, e o consumidor rotulava qualquer um
- *    deles como "tabela não conferida contra a lei estadual" — errado para aviso de prazo e
- *    de competência. `classifyItcdWarning` é o que permite a tela dizer o que de fato houve.
+ * Todos os avisos viajam no mesmo `warningMessage`, e o consumidor rotulava qualquer um deles como
+ * "tabela não conferida". `classifyItcdWarning` é o que permite à tela dizer o que de fato houve.
  */
 import { describe, expect, it } from 'vitest';
 import { calculateItcdForState } from '../services/itcdStrategies';
 import {
-    avisoAliquotaDoacaoNaoHomologada,
     avisoDescontoSemDataDoObito,
     avisoIndiceForaDaVigencia,
-    avisoIndiceNaoConferido,
-    avisoPrazoDescontoExpirado,
-    avisoTabelaNaoHomologada,
+    avisoPontoAConfirmar,
+    avisoTabelaPorSituacao,
     classifyItcdWarning,
+    getPerfilItcdUf,
     groupItcdWarningCategories,
 } from '../services/itcdStrategies';
-import { ItcdTaxType } from '../services/itcdStrategies/types';
-
-const OBITO_NA_VIGENCIA = '2025-06-15';
-
-// MG só usa a UFEMG na regra de doação; as demais usam a unidade fiscal na causa mortis.
-const COM_UNIDADE_FISCAL: Array<[string, ItcdTaxType]> = [
-    ['CE', 'CAUSA_MORTIS'],
-    ['MT', 'CAUSA_MORTIS'],
-    ['RJ', 'CAUSA_MORTIS'],
-    ['RS', 'CAUSA_MORTIS'],
-    ['MG', 'DOACAO'],
-];
-
-describe('ressalva do índice fiscal em todas as UFs que usam unidade fiscal', () => {
-    it.each(COM_UNIDADE_FISCAL)('%s (%s) devolve a unidade não conferida e avisa', (uf, taxType) => {
-        const resultado = calculateItcdForState(uf as never, 1_000_000, {}, OBITO_NA_VIGENCIA, taxType);
-
-        expect(resultado.fiscalUnitUsed).toBeDefined();
-        expect(resultado.fiscalUnitUsed!.conferida).toBe(false);
-        expect(resultado.warningMessage).toContain('não foi conferido na SEFAZ');
-        expect(classifyItcdWarning(resultado.warningMessage)).toContain('INDICE_FISCAL');
-    });
-});
 
 describe('classificação das ressalvas do ITCD', () => {
     it('cada frase composta pelo motor é reconhecida na sua categoria', () => {
-        expect(classifyItcdWarning(avisoTabelaNaoHomologada('SP'))).toEqual(['TABELA_NAO_HOMOLOGADA']);
-        expect(classifyItcdWarning(avisoAliquotaDoacaoNaoHomologada('SP'))).toEqual(['TABELA_NAO_HOMOLOGADA']);
-        expect(classifyItcdWarning(avisoIndiceNaoConferido('RJ', 'UFIR-RJ', 4.65, '2025-01-01'))).toEqual(['INDICE_FISCAL']);
+        expect(classifyItcdWarning(avisoTabelaPorSituacao('AM', getPerfilItcdUf('AM')))).toEqual(['TABELA_NAO_HOMOLOGADA']);
+        expect(classifyItcdWarning(avisoPontoAConfirmar('RJ', 'texto da dúvida.'))).toEqual(['BASE_CALCULO']);
         expect(classifyItcdWarning(avisoIndiceForaDaVigencia('UFIR-RJ', 4.65, '2025-01-01'))).toEqual(['INDICE_FISCAL']);
-        expect(classifyItcdWarning(avisoPrazoDescontoExpirado(90, '01/09/2025'))).toEqual(['PRAZO']);
         expect(classifyItcdWarning(avisoDescontoSemDataDoObito())).toEqual(['PRAZO']);
     });
 
@@ -70,13 +38,9 @@ describe('classificação das ressalvas do ITCD', () => {
             .not.toContain('COMPETENCIA');
     });
 
-    it('MG com prazo de desconto vencido separa PRAZO de TABELA_NAO_HOMOLOGADA', () => {
-        // Óbito antigo + desconto pedido → o motor concatena o aviso de prazo ao de tabela.
+    it('desconto por prazo em MG é PRAZO, e não tabela em revisão', () => {
         const resultado = calculateItcdForState('MG', 1_000_000, { applyInventoryDiscount: true }, '2020-01-10', 'CAUSA_MORTIS');
-        const categorias = classifyItcdWarning(resultado.warningMessage);
-
-        expect(categorias).toContain('PRAZO');
-        expect(categorias).toContain('TABELA_NAO_HOMOLOGADA');
+        expect(classifyItcdWarning(resultado.warningMessage)).toEqual(['PRAZO']);
     });
 
     it('texto desconhecido não é rotulado como tabela não conferida', () => {
@@ -86,27 +50,25 @@ describe('classificação das ressalvas do ITCD', () => {
 });
 
 describe('agrupamento das ressalvas por categoria', () => {
-    it('separa a UF com prazo vencido da UF que só tem tabela não conferida', () => {
+    it('separa a UF com prazo da UF em revisão', () => {
         const grupos = groupItcdWarningCategories([
-            { state: 'SP', confiabilidade: 'NAO_CONFIGURADA', warningMessage: avisoTabelaNaoHomologada('SP') },
-            {
-                state: 'MG',
-                confiabilidade: 'NAO_CONFIGURADA',
-                warningMessage: `${avisoPrazoDescontoExpirado(90, '01/09/2025')} ${avisoTabelaNaoHomologada('MG')}`,
-            },
+            { state: 'AM', situacaoTabela: 'EM_REVISAO', warningMessage: avisoTabelaPorSituacao('AM', getPerfilItcdUf('AM')) },
+            { state: 'MG', situacaoTabela: 'PESQUISADA', warningMessage: avisoDescontoSemDataDoObito() },
         ]);
 
-        expect(grupos.find(g => g.categoria === 'TABELA_NAO_HOMOLOGADA')!.ufs).toEqual(['MG', 'SP']);
-        expect(grupos.find(g => g.categoria === 'PRAZO')!.ufs).toEqual(['MG']);
+        expect(grupos).toEqual([
+            { categoria: 'TABELA_NAO_HOMOLOGADA', ufs: ['AM'] },
+            { categoria: 'PRAZO', ufs: ['MG'] },
+        ]);
     });
 
-    it('ausência do carimbo conta como não conferida — nunca como homologada', () => {
+    it('ausência do carimbo conta como ressalva: o cálculo é de versão anterior', () => {
         const grupos = groupItcdWarningCategories([{ state: 'BA' }]);
 
         expect(grupos.map(g => g.categoria)).toEqual(['TABELA_NAO_HOMOLOGADA']);
     });
 
-    it('UF homologada e sem aviso não gera ressalva nenhuma', () => {
-        expect(groupItcdWarningCategories([{ state: 'BA', confiabilidade: 'HOMOLOGADA' }])).toEqual([]);
+    it('tabela lida na lei e sem aviso não gera ressalva nenhuma', () => {
+        expect(groupItcdWarningCategories([{ state: 'BA', situacaoTabela: 'PESQUISADA' }])).toEqual([]);
     });
 });

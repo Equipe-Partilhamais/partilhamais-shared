@@ -93,6 +93,7 @@ const calcularItcdDaUf = (p) => {
             fiscalUnitUsed: meta.fiscalUnitUsed,
             beneficiarios: [],
             semBeneficiarios: baseCentavos > 0,
+            semUnidadeFiscal: !!meta.semUnidadeFiscal,
             vigencia: meta.vigencia,
             vigenciaDesde: meta.vigenciaDesde,
         };
@@ -126,7 +127,10 @@ const calcularItcdDaUf = (p) => {
     else {
         const resultados = comBase.map(b => ({
             b,
-            r: (0, exports.arredondarResultadoItcd)((0, itcdStrategies_1.calculateItcdForState)(state, (0, money_1.fromCents)(b.baseCentavos), settings, deathDate, taxType)),
+            r: (0, exports.arredondarResultadoItcd)((0, itcdStrategies_1.calculateItcdForState)(state, (0, money_1.fromCents)(b.baseCentavos), settings, deathDate, taxType, {
+                totalTransmitido: (0, money_1.fromCents)(baseCentavos),
+                colateral: b.personType === 'COLATERAL',
+            })),
         }));
         referencia = resultados[0].r;
         textosLegais = resultados.map(x => x.r.legalText);
@@ -162,6 +166,7 @@ const calcularItcdDaUf = (p) => {
         fiscalUnitUsed: referencia.fiscalUnitUsed,
         beneficiarios,
         semBeneficiarios: false,
+        semUnidadeFiscal: !!referencia.semUnidadeFiscal,
         vigencia: referencia.vigencia,
         vigenciaDesde: referencia.vigenciaDesde,
     };

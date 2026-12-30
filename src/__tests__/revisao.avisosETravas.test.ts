@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { calculatePartition } from '../services/partilha/motor';
-import { calculateItcdForState } from '../services/itcdStrategies';
 import { bem, caso, conta, filho } from './caracterizacao/cenarios';
 
 // Avisos e travas pedidos na revisão, e os dois testes que faltavam (mutações que sobreviveram).
 
-const codigos = (r: ReturnType<typeof calculatePartition>) => r.avisos.map(a => `${a.codigo}/${a.gravidade}`);
 const doisFilhos = [filho('f1'), filho('f2')];
 
 describe('mutações que sobreviveram', () => {
@@ -35,12 +33,6 @@ describe('mutações que sobreviveram', () => {
 });
 
 describe('travas novas', () => {
-    it('faixas estimadas (DF) exigem confirmação na minuta', () => {
-        const r = calculatePartition(caso({ heirs: doisFilhos, assets: [bem('i', 2_000_000, { state: 'DF' })] }));
-        expect(codigos(r)).toContain('TABELA_FAIXAS_ESTIMADAS/EXIGE_CONFIRMACAO');
-        expect(r.minuta.exigeConfirmacao).toBe(true);
-    });
-
     it('unidade fiscal fora da vigência (RS, óbito em 2022, UPF de 2025): aviso estruturado e trava', () => {
         const r = calculatePartition(
             caso({ deceased: { deathDate: '2022-03-01' }, heirs: [filho('f1'), filho('f2'), filho('f3')], assets: [bem('i', 1_000_000, { state: 'RS' })] })
@@ -97,21 +89,15 @@ describe('travas novas', () => {
 describe('avisos informativos e texto de doação', () => {
     it('base por quinhão adotada só com o CTN: aviso INFORMATIVO com as UFs sem fonte própria', () => {
         const r = calculatePartition(
-            caso({ heirs: doisFilhos, assets: [bem('rj', 1_000_000, { state: 'RJ' }), bem('rs', 1_000_000, { state: 'RS' })] })
+            caso({ heirs: doisFilhos, assets: [bem('to', 1_000_000, { state: 'TO' }), bem('rs', 1_000_000, { state: 'RS' })] })
         );
         const aviso = r.avisos.find(a => a.codigo === 'BASE_QUINHAO_SO_PELO_CTN')!;
         expect(aviso.gravidade).toBe('INFORMATIVO');
-        expect(aviso.ufs).toEqual(['RJ']); // o RS tem fonte própria (art. 18, § 1º)
+        expect(aviso.ufs).toEqual(['TO']); // o RS tem fonte própria (art. 18)
     });
 
     it('com um herdeiro só não há o que avisar sobre base por quinhão', () => {
-        const r = calculatePartition(caso({ heirs: [filho('f1')], assets: [bem('rj', 1_000_000, { state: 'RJ' })] }));
+        const r = calculatePartition(caso({ heirs: [filho('f1')], assets: [bem('to', 1_000_000, { state: 'TO' })] }));
         expect(r.avisos.some(a => a.codigo === 'BASE_QUINHAO_SO_PELO_CTN')).toBe(false);
-    });
-
-    it('SP: a doação não diz mais "regra de causa mortis" (SP.ts: os 4% valem para os dois)', () => {
-        const aviso = calculateItcdForState('SP', 300_000, { applyInventoryDiscount: false }, '2026-01-01', 'DOACAO').warningMessage;
-        expect(aviso).not.toContain('regra de causa mortis');
-        expect(aviso).toContain('mesma tabela da causa mortis');
     });
 });

@@ -36,41 +36,20 @@ export interface FiscalUnit {
     lacunaNaSerie: boolean;
     /** false enquanto ninguém conferiu o índice na SEFAZ estadual. Independe de `outdated`. */
     conferida: boolean;
-    /** true quando a UF não tem índice levantado em fonte oficial — não há número para calcular. */
-    indiceIndisponivel: boolean;
 }
 export declare const fiscalUnitsApi: {
     /**
      * Valor da unidade fiscal da UF vigente na data informada (data do óbito/doação).
      * Sem `referenceDate` devolve o último ponto conhecido, já marcado como `outdated`.
-     * Devolve `null` tanto para UF sem série quanto para UF com índice bloqueado — nesse caso
-     * não existe número a entregar; use `listSeriesBloqueadas()` para saber o motivo.
+     * Devolve `null` para UF sem série.
      */
     getUnit: (uf: string, referenceDate?: string) => FiscalUnit | null;
-    /**
-     * Igual a `getUnit`, mas nunca devolve null: se a UF não tiver índice utilizável, entrega o
-     * fallback já carimbado como desatualizado, para o cálculo não silenciar a ausência de dado.
-     */
-    requireUnit: (uf: string, fallback: {
-        id: string;
-        name: string;
-        value: number;
-    }, referenceDate?: string) => FiscalUnit;
     getAllUnits: (referenceDate?: string) => FiscalUnit[];
     /** Séries cuja última vigência conhecida é anterior ao ano informado — insumo externo pendente. */
     listSeriesPendentes: (year: number) => {
         uf: string;
         name: string;
         ultimaVigencia: string;
-    }[];
-    /**
-     * UFs cujo índice não foi obtido em fonte oficial. Não é o mesmo que série desatualizada:
-     * aqui não há número nenhum, e qualquer conversão de faixa para reais é impossível.
-     */
-    listSeriesBloqueadas: () => {
-        uf: string;
-        name: string;
-        motivo: string;
     }[];
     /**
      * Meses do ano informado sem vigência própria numa série mensal (retorna vazio para série

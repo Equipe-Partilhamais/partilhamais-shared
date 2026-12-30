@@ -1,26 +1,49 @@
+import { emFaixas, LeiItcdUf, RegraItcd } from '../tabelas';
 
-import { ItcdStrategy, ItcdStrategyParams, ItcdResult } from '../types';
-import { calculateMarginalTax } from '../utils';
+const LEI_13136 = {
+    url: 'https://legislacao.sef.sc.gov.br/html/leis/2004/lei_04_13136_pas.htm',
+    fonte: 'OFICIAL',
+    consultadaEm: '2026-12-30',
+} as const;
 
-export const SCStrategy: ItcdStrategy = {
-    calculate({ baseValue }: ItcdStrategyParams): ItcdResult {
-        const safeBaseValue = baseValue || 0;
-        
-        // Tabela Progressiva SC
-        const { totalTax, memory } = calculateMarginalTax(safeBaseValue, [
-            { limit: 20000, rate: 0.01 },
-            { limit: 50000, rate: 0.03 },
-            { limit: 150000, rate: 0.05 },
-            { limit: Infinity, rate: 0.07 }
-        ]);
+const regra = (limiteDaIsencao: number): RegraItcd => ({
+    metodo: 'FAIXA_A_FAIXA',
+    faixas: emFaixas([20_000, 0.01], [50_000, 0.03], [150_000, 0.05], [Infinity, 0.07]),
+    isencao: { limite: limiteDaIsencao, medidaPor: 'QUINHAO', efeito: 'SO_ATE_O_LIMITE', artigo: 'art. 10, IV' },
+    artigos: 'art. 9º',
+});
 
-        return {
-            taxAmount: totalTax,
-            effectiveRate: safeBaseValue > 0 ? totalTax / safeBaseValue : 0,
-            legalText: 'Lei Estadual 13.136/2004. Progressivo (1% a 7%).',
-            originalTaxAmount: totalTax,
-            discountValue: 0,
-            calculationMemory: memory
-        };
-    }
+export const SC: LeiItcdUf = {
+    tabelas: [
+        {
+            ...LEI_13136,
+            desde: '2005-03-01',
+            norma: 'Lei/SC nº 13.136/2004',
+            causaMortis: { ...regra(2_000), aliquotaColateral: 0.08 },
+            doacao: regra(2_000),
+        },
+        {
+            ...LEI_13136,
+            desde: '2024-01-10',
+            norma: 'Lei/SC nº 13.136/2004, redação da Lei nº 18.831/2024',
+            causaMortis: { ...regra(20_000), aliquotaColateral: 0.08 },
+            doacao: regra(20_000),
+        },
+        {
+            // A Lei nº 19.053/2024 revogou os 8% dos colaterais e dos não parentes.
+            ...LEI_13136,
+            desde: '2024-09-18',
+            norma: 'Lei/SC nº 13.136/2004, redação das Leis nº 18.831/2024 e nº 19.053/2024',
+            url: 'https://legislacao.sef.sc.gov.br/html/leis/2004/lei_04_13136.htm',
+            causaMortis: regra(20_000),
+            doacao: regra(20_000),
+        },
+    ],
+    dividas: { abate: 'controvertido', fonte: 'Lei/SC nº 13.136/2004, art. 7º: não manda abater nem proíbe' },
+    fonteQuinhao: 'Lei/SC nº 13.136/2004, art. 2º, § 2º',
+    naoAplicado: [
+        'Até 17/09/2024, alíquota de 8% do herdeiro testamentário sem parentesco e do donatário colateral ou sem parentesco (art. 9º, V, revogado).',
+        'Isenção do único imóvel de moradia de até R$ 200.000,00 (art. 10, III).',
+        'Soma das doações entre as mesmas pessoas nos últimos 12 meses (art. 9º, parágrafo único).',
+    ],
 };

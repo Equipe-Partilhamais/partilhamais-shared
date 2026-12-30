@@ -1,44 +1,60 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.ALStrategy = void 0;
-const utils_1 = require("../utils");
-// Lei/AL nº 5.077, de 12/06/1989 (CTE/AL), art. 168, na redação do art. 5º, I, da Lei nº 9.440,
-// de 27/12/2024. Texto conferido em 09/09/2026 no PDF oficial do SAPL da Assembleia Legislativa
-// de Alagoas: https://sapl.al.al.leg.br/media/sapl/public/normajuridica/2024/3246/lei_no_9.440_de_27_de_dezembro_de_2024_3_-_ultima_publicacao.pdf
-//
-// NENHUMA das faixas que estavam aqui (25k/150k/300k) existe na lei. Em especial, a doação
-// usava a tabela de causa mortis: R$ 60.000 numa doação de R$ 1.000.000 contra R$ 20.000 do
-// art. 168, II. O RITCD (Decreto nº 10.306/2011, art. 24) ainda traz a redação antiga de
-// 4%/2% e NÃO foi atualizado após a Lei 9.440/2024 — prevalece a lei.
-//
-// MÉTODO EM ABERTO: o art. 168 diz "caso a parcela da base de cálculo (quinhão) seja até X" e
-// não tem parágrafo mandando decompor em faixas nem parcela a deduzir. Mantido o enquadramento
-// simples que o arquivo já usava; a leitura marginal é defensável e as duas só divergem acima
-// do primeiro degrau. Precisa de posição da SEFAZ-AL antes de assinar a conferência.
-const FAIXAS_CAUSA_MORTIS = [
-    { limit: 1000000, rate: 0.04 }, // art. 168, I, "a"
-    { limit: 10000000, rate: 0.06 }, // "b"
-    { limit: Infinity, rate: 0.08 }, // "c" — teto da Res. SF nº 9/1992
-];
-const FAIXAS_DOACAO = [
-    { limit: 50000, rate: 0.01 }, // art. 168, II, "a"
-    { limit: 100000, rate: 0.015 }, // "b"
-    { limit: Infinity, rate: 0.02 }, // "c"
-];
-exports.ALStrategy = {
-    calculate({ baseValue, taxType }) {
-        const safeBaseValue = baseValue || 0;
-        const doacao = taxType === 'DOACAO';
-        const { totalTax, memory } = (0, utils_1.calculateSimpleProgressiveTax)(safeBaseValue, doacao ? FAIXAS_DOACAO : FAIXAS_CAUSA_MORTIS);
-        return {
-            taxAmount: totalTax,
-            effectiveRate: safeBaseValue > 0 ? totalTax / safeBaseValue : 0,
-            legalText: doacao
-                ? 'CTE/AL — Lei nº 5.077/1989, art. 168, II (red. Lei nº 9.440/2024). Enquadramento pelo valor da doação: 1% até R$ 50.000,00; 1,5% até R$ 100.000,00; 2% acima.'
-                : 'CTE/AL — Lei nº 5.077/1989, art. 168, I (red. Lei nº 9.440/2024). Enquadramento pelo valor do quinhão: 4% até R$ 1.000.000,00; 6% até R$ 10.000.000,00; 8% acima.',
-            originalTaxAmount: totalTax,
-            discountValue: 0,
-            calculationMemory: memory
-        };
-    }
+exports.AL = void 0;
+const tabelas_1 = require("../tabelas");
+// Texto compilado do CTE/AL no portal da SEFAZ-AL. O art. 163, I, põe o fato gerador da herança no
+// último dia do mês seguinte ao óbito; aqui a tabela segue a data do óbito (abertura da sucessão).
+const CTE_AL = {
+    url: 'https://gcs2.sefaz.al.gov.br/sfz-gcs-api/api/documentos/visualizarDocumento?acess=1&key=xJSGC3TyDuQ%253D',
+    fonte: 'OFICIAL',
+    consultadaEm: '2026-12-30',
+};
+const RESSALVA_DA_PARCELA = 'o art. 168 fala em "parcela da base de cálculo", e o cálculo aplica a alíquota da faixa sobre o valor inteiro. ' +
+    'Faixa a faixa, como manda a Lei Complementar federal nº 227/2026, art. 156, § 2º, o imposto seria menor.';
+const herancaDesde2025 = {
+    metodo: 'SOBRE_O_TOTAL',
+    faixas: (0, tabelas_1.emFaixas)([1000000, 0.04], [10000000, 0.06], [Infinity, 0.08]),
+    ressalvaDoMetodo: RESSALVA_DA_PARCELA,
+    artigos: 'art. 168, I',
+};
+const doacaoDesde2025 = {
+    metodo: 'SOBRE_O_TOTAL',
+    faixas: (0, tabelas_1.emFaixas)([50000, 0.01], [100000, 0.015], [Infinity, 0.02]),
+    ressalvaDoMetodo: RESSALVA_DA_PARCELA,
+    artigos: 'art. 168, II',
+};
+exports.AL = {
+    tabelas: [
+        {
+            ...CTE_AL,
+            desde: '2017-03-31',
+            norma: 'Lei/AL nº 5.077/1989, redação da Lei nº 7.861/2016',
+            causaMortis: (0, tabelas_1.aliquotaUnica)(0.04, 'art. 168'),
+            doacao: (0, tabelas_1.aliquotaUnica)(0.02, 'art. 168'),
+        },
+        {
+            ...CTE_AL,
+            desde: '2025-04-01',
+            norma: 'Lei/AL nº 5.077/1989, redação da Lei nº 9.440/2024',
+            causaMortis: herancaDesde2025,
+            doacao: doacaoDesde2025,
+        },
+        {
+            ...CTE_AL,
+            desde: '2026-11-10',
+            norma: 'Lei/AL nº 5.077/1989, redação das Leis nº 9.440/2024 e nº 10.091/2026',
+            causaMortis: {
+                ...herancaDesde2025,
+                isencao: { limite: 4000, emUnidadeFiscal: true, medidaPor: 'TOTAL', efeito: 'SO_ATE_O_LIMITE', artigo: 'art. 166, VIII' },
+            },
+            doacao: doacaoDesde2025,
+        },
+    ],
+    dividas: { abate: 'controvertido', fonte: 'Lei/AL nº 5.077/1989, art. 167, e Decreto nº 10.306/2011, art. 8º: não mandam abater nem proíbem' },
+    fonteQuinhao: 'Lei/AL nº 5.077/1989, art. 164',
+    naoAplicado: [
+        'Alíquota de 1% para fatos geradores até 30/09/2026, pagos à vista até 30/12/2026 (art. 168, § 2º).',
+        'Desconto de 5% no pagamento em até 90 dias do óbito (Decreto nº 10.306/2011, art. 30, § 2º).',
+        'Soma das doações entre as mesmas pessoas nos últimos 12 meses (art. 168, § 1º, I).',
+    ],
 };

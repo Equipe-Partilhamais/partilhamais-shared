@@ -93,7 +93,7 @@ describe('ITCD MG — desconto de 15% não pode depender do relógio', () => {
         expect(resultado.taxAmount).toBeCloseTo(IMPOSTO_CHEIO, 2);
         expect(resultado.taxAmount).not.toBeCloseTo(COM_DESCONTO, 2);
         expect(resultado.taxAmount).toBe(resultado.originalTaxAmount);
-        expect(resultado.discountApplied).toBe('');
+        expect(resultado.discountApplied).toBeFalsy();
         expect(resultado.discountValue).toBe(0);
     });
 
@@ -114,7 +114,7 @@ describe('ITCD MG — desconto de 15% não pode depender do relógio', () => {
         const resultado = calcularMG(BASE_REAL, '2025-10-01');
 
         expect(resultado.taxAmount).toBeCloseTo(IMPOSTO_CHEIO, 2);
-        expect(resultado.discountApplied).toBe('');
+        expect(resultado.discountApplied).toBeFalsy();
     });
 
     it('sem data do óbito o motor diz que o desconto não foi calculado', () => {

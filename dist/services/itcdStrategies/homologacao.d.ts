@@ -29,17 +29,10 @@ export declare const conferenciaValida: (conferencia: unknown) => conferencia is
  */
 export declare const criarConferencia: (dados: ConferenciaEmBranco) => ConferenciaHumana;
 export interface UfHomologacao {
-    /**
-     * Norma que o código CITA para a tabela desta UF. É rastreabilidade, não prova:
-     * foi copiada do `legalText` da estratégia e não vale como conferência.
-     */
-    normaCitadaNoCodigo?: string;
     /** Conferência da tabela de causa mortis, via `criarConferencia`. `undefined` = pendente. */
     causaMortis?: ConferenciaHumana;
     /** Conferência da tabela de doação (inter vivos), via `criarConferencia`. `undefined` = pendente. */
     doacao?: ConferenciaHumana;
-    /** O que falta conferir. Obrigatório enquanto a conferência não existir. */
-    pendencia?: string;
 }
 export declare const ITCD_HOMOLOGACAO: Record<UF, UfHomologacao>;
 export declare const getHomologacao: (uf: string) => UfHomologacao | undefined;
@@ -53,6 +46,4 @@ export declare const getConferencia: (uf: string, taxType: ItcdTaxType) => Confe
 export declare const isHomologada: (uf: string, taxType: ItcdTaxType) => boolean;
 /** UFs pendentes de conferência, para acompanhamento e para o relatório de insumos externos. */
 export declare const listUfsNaoConfiguradas: (taxType: ItcdTaxType) => UF[];
-/** Pendência a exibir para a UF/tipo, já considerando a especificidade da doação. */
-export declare const getPendencia: (uf: string, taxType: ItcdTaxType) => string | undefined;
 export {};
