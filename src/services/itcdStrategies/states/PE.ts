@@ -68,8 +68,9 @@ const tabelaDoAnexoUnico = (ano: number, [isento, primeiro, segundo, terceiro]: 
 };
 
 // Limites de 2016 corrigidos pelo IPCA de dezembro a novembro (Lei nº 13.974/2009, art. 21): 6,99%, 2,80%, 4,05%, 3,27%, 4,31%,
-// 10,74%, 5,90% e 4,68%. A SEFAZ/PE publicou os percentuais desde 2019 e, em reais, só os limites de 2023 (o primeiro), 2025 e 2026;
-// a conta chega a eles com diferença de até dois centavos.
+// 10,74%, 5,90% e 4,68%. A SEFAZ/PE publicou os percentuais desde 2019. Em reais, a conta bate, com diferença de até dois centavos, com:
+// 2019 (cahubeltrao.com.br/309-2); 2021 (Lei Complementar nº 465/2021, art. 4º, e seniorcontadores.com.br); 2022 (seniorcontadores.com.br);
+// 2023 (Lei Complementar nº 520/2023 e migalhas.com.br/depeso/395000); e 2025 (SEFAZ/PE).
 const LIMITES_CORRIGIDOS: ReadonlyArray<readonly [ano: number, limites: LimitesAte2025]> = [
     [2017, [53_495, 213_980, 320_970, 427_960]],
     [2018, [54_992.86, 219_971.44, 329_957.16, 439_942.88]],
@@ -80,6 +81,20 @@ const LIMITES_CORRIGIDOS: ReadonlyArray<readonly [ano: number, limites: LimitesA
     [2023, [72_285.13, 289_140.55, 433_710.81, 578_281.08]],
     [2024, [75_668.08, 302_672.31, 454_008.47, 605_344.63]],
 ];
+
+const ANOS_SEM_TABELA_EM_REAIS: ReadonlySet<number> = new Set([2017, 2018, 2020, 2024]);
+
+const tabelaCorrigida = (ano: number, limites: LimitesAte2025): TabelaItcd => {
+    const tabela = tabelaDoAnexoUnico(ano, limites);
+    if (!ANOS_SEM_TABELA_EM_REAIS.has(ano)) return tabela;
+    const aviso: RessalvaItcd = {
+        texto:
+            `os limites das faixas de ${ano} foram calculados com o IPCA, como manda a Lei nº 13.974/2009, art. 21, porque a tabela desse ano em reais não foi localizada. ` +
+            'Confira na SEFAZ/PE se o valor estiver perto de um limite.',
+    };
+    const comAviso = (regra: RegraItcd): RegraItcd => ({ ...regra, ressalvas: [...(regra.ressalvas ?? []), aviso] });
+    return { ...tabela, causaMortis: comAviso(tabela.causaMortis), doacao: comAviso(tabela.doacao) };
+};
 
 /** 2025: faixas corrigidas pelo IPCA, em reais, publicadas pela SEFAZ-PE. */
 const regraDe2025: RegraItcd = {
@@ -150,12 +165,7 @@ export const PE: LeiItcdUf = {
             dividas: DIVIDAS_DE_2010_A_2025,
         },
         tabelaDoAnexoUnico(2016, [50_000, 200_000, 300_000, 400_000]),
-        ...LIMITES_CORRIGIDOS.map(([ano, limites]) => ({
-            ...tabelaDoAnexoUnico(ano, limites),
-            emRevisao:
-                `os limites das faixas de ${ano} foram calculados com o IPCA, como manda a Lei nº 13.974/2009, art. 21, porque a tabela oficial desse ano em reais não foi localizada. ` +
-                'Confira na SEFAZ/PE se o valor estiver perto de um limite',
-        })),
+        ...LIMITES_CORRIGIDOS.map(([ano, limites]) => tabelaCorrigida(ano, limites)),
         {
             ...LEI_13974,
             desde: '2025-01-01',

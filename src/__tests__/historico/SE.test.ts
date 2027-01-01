@@ -101,8 +101,14 @@ describe('SE de 31/03/2019 a 2023', () => {
         expect(heranca(1_000_000, '2020-08-12')).toBeCloseTo(80_000, 2);
     });
 
-    it.each(['2020-11-10', '2023-04-10'])('em %s falta a UFP/SE do mês: o imposto sai indeterminado', data => {
-        expect(calcular(100_000, data).semUnidadeFiscal).toBe(true);
+    it.each([
+        // 2.417 UFP/SE, o limite dos 3%: em 11/2020, UFP de 44,12; em 04/2023, de 56,80.
+        ['2020-11-10', 106_638.04, 3_199.14, 6_398.28],
+        ['2023-04-10', 137_285.6, 4_118.57, 8_237.14],
+    ])('em %s a herança usa a UFP/SE do mês', (data, limite, noLimite, acimaDoLimite) => {
+        expect(calcular(limite, data).semUnidadeFiscal).toBeFalsy();
+        expect(heranca(limite, data)).toBeCloseTo(noLimite, 2);
+        expect(heranca(limite + 0.01, data)).toBeCloseTo(acimaDoLimite, 2);
     });
 
     it('10/10/2023: isenção de 500 UFP/SE e doação de móveis a 2%', () => {
