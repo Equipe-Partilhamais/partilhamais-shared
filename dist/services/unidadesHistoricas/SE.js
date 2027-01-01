@@ -1,18 +1,19 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.SE = void 0;
-/** Valor mensal da UFP/SE: cada portaria da SEFAZ/SE saiu no Diário Oficial, lido na edição e na página indicadas. */
-const ufp = (mes, value, diario, edicao, pagina) => {
+const doMes = (mes, value, source) => {
     const [ano, numeroDoMes] = mes.split('-').map(Number);
     return {
         vigenciaInicio: `${mes}-01`,
         vigenciaFim: `${mes}-${new Date(Date.UTC(ano, numeroDoMes, 0)).getUTCDate()}`,
         value,
-        source: `Portaria SEFAZ/SE, DOE/SE de ${diario}, p. ${pagina} (iose.se.gov.br/apifront/portal/edicoes/pdf_diario/${edicao}/${pagina})`,
+        source,
         conferida: false,
     };
 };
-// Não localizados: os valores até maio de 2012, os de julho, agosto e outubro a dezembro de 2012, novembro de 2020 e abril de 2023.
+/** Valor mensal da UFP/SE: cada portaria da SEFAZ/SE saiu no Diário Oficial, lido na edição e na página indicadas. */
+const ufp = (mes, value, diario, edicao, pagina) => doMes(mes, value, `Portaria SEFAZ/SE, DOE/SE de ${diario}, p. ${pagina} (iose.se.gov.br/apifront/portal/edicoes/pdf_diario/${edicao}/${pagina})`);
+// Não localizados: os valores até maio de 2012, e os de julho, agosto e outubro a dezembro de 2012.
 // Dezembro de 2021: a Portaria nº 424/2021 revogou a nº 388/2021, que fixava 49,24.
 exports.SE = [
     ufp('2012-06', 28.01, '21/05/2012', 123, 6),
@@ -111,6 +112,8 @@ exports.SE = [
     ufp('2020-08', 43.57, '22/07/2020', 3544, 1),
     ufp('2020-09', 43.73, '20/08/2020', 3590, 3),
     ufp('2020-10', 43.83, '29/09/2020', 3655, 2),
+    // O art. 1º diz "outubro", mas a portaria vale desde 1º/11/2020, e a ementa diz novembro.
+    doMes('2020-11', 44.12, 'Portaria SEFAZ/SE nº 269/2020, DOE/SE de 30/10/2020'),
     ufp('2020-12', 44.49, '26/11/2020', 3745, 1),
     ufp('2021-01', 44.89, '23/12/2020', 3788, 1),
     ufp('2021-02', 45.5, '29/01/2021', 3843, 4),
@@ -139,6 +142,7 @@ exports.SE = [
     ufp('2023-01', 55.05, '15/12/2022', 4918, 7),
     ufp('2023-02', 55.66, '27/01/2023', 5021, 1),
     ufp('2023-03', 56.28, '28/02/2023', 5077, 2),
+    doMes('2023-04', 56.8, 'Portaria SEFAZ/SE nº 92/2023, publicada em 28/03/2023'),
     ufp('2023-05', 57.46, '28/04/2023', 5192, 5),
     ufp('2023-06', 57.99, '22/05/2023', 5248, 4),
     ufp('2023-07', 58.64, '22/06/2023', 5304, 4),

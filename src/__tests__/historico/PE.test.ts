@@ -65,12 +65,21 @@ describe('PE de 2016 a 2024: Lei nº 15.601/2015', () => {
         ['2020-01-01', 236_364.67, 4_727.29, 9_454.59],
         ['2021-01-01', 246_551.99, 4_931.04, 9_862.08],
         ['2022-01-01', 273_031.67, 5_460.63, 10_921.27],
-        ['2023-01-01', 289_140.55, 5_782.81, 11_565.62], // limite publicado pela SEFAZ/PE
+        ['2023-01-01', 289_140.55, 5_782.81, 11_565.62],
         ['2024-12-31', 302_672.31, 6_053.45, 12_106.89],
-    ])('%s: os limites corrigidos ficam em revisão', (data, primeiroLimite, noLimite, acimaDoLimite) => {
+    ])('%s: os limites corrigidos pelo IPCA valem e não travam a minuta', (data, primeiroLimite, noLimite, acimaDoLimite) => {
         expect(calcular(primeiroLimite, data).taxAmount).toBeCloseTo(noLimite, 2);
         expect(calcular(primeiroLimite + 0.01, data).taxAmount).toBeCloseTo(acimaDoLimite, 1);
-        expect(calcular(primeiroLimite, data).situacaoTabela).toBe('EM_REVISAO');
+        expect(calcular(primeiroLimite, data).situacaoTabela).toBe('PESQUISADA');
+    });
+
+    it.each(['2017', '2018', '2020', '2024'])('%s: avisa que os limites foram calculados', ano => {
+        (['CAUSA_MORTIS', 'DOACAO'] as const).forEach(tipo =>
+            expect(calcular(200_000, `${ano}-06-15`, tipo).warningMessage).toContain(`limites das faixas de ${ano} foram calculados`));
+    });
+
+    it.each(['2016', '2019', '2021', '2022', '2023'])('%s: a tabela foi publicada em reais e não leva o aviso', ano => {
+        expect(calcular(200_000, `${ano}-06-15`).warningMessage ?? '').not.toContain('foram calculados');
     });
 
     it('2025 tem limites publicados e sai da revisão', () => {
