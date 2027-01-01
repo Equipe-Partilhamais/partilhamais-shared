@@ -107,6 +107,12 @@ describe('multa de mora pela lei do primeiro dia de atraso', () => {
         expect(em2003.vencimento.limiteLegal).toBeUndefined();
     });
 
+    it('SE: vencimento em fim de semana só passa para o dia útil seguinte dentro do mesmo mês', () => {
+        // 10/05/2025 e 31/05/2025 são sábados.
+        expect(pagar('SE', '2025-05-10', '2025-05-12').multaDeMora.status).toBe('EM_DIA');
+        expect(pagar('SE', '2025-05-31', '2025-06-02').multaDeMora.status).not.toBe('EM_DIA');
+    });
+
     it('RR: avisa que a LC nº 387/2026 pode dispensar a multa de mora, e mantém os juros', () => {
         const ressalvas = pagar('RR', '2026-11-10', '2027-01-15').avisos.filter(({ codigo }) => codigo === 'RESSALVA');
         expect(ressalvas).toHaveLength(1);
