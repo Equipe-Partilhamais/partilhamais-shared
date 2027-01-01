@@ -75,8 +75,9 @@ const prorrogarVencimento = (apuracao: Apuracao, vencimento: string): string => 
     return apuracao.lei.prorrogaSoDentroDoMes && mesDaData(diaUtil) !== mesDaData(vencimento) ? vencimento : diaUtil;
 };
 
+// Sem ponto antes do parêntese: a tela e o relatório põem esta descrição no meio de uma frase.
 const descreverVencimentoQueFalta = ({ limiteLegal, texto }: VencimentoApurado): string =>
-    `a data de vencimento do imposto (${texto}${limiteLegal ? ` Limite neste caso: ${dataPorExtenso(limiteLegal)}.` : ''})`;
+    `a data de vencimento do imposto (${limiteLegal ? `${texto} Limite neste caso: ${dataPorExtenso(limiteLegal)}` : texto.replace(/\.$/, '')})`;
 
 /**
  * Multa e juros de quem paga o ITCD da herança atrasado por conta própria, antes de qualquer ação

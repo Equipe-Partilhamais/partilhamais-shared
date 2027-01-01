@@ -12,6 +12,13 @@ const CASO_DE_MINAS: EntradaMultaEJuros = {
 };
 
 describe('calcularMultaEJuros', () => {
+    it.each(['GO', 'AC', 'SP'] as const)('%s: a explicação do vencimento que falta não termina com ponto dentro dos parênteses', uf => {
+        const { faltando } = calcularMultaEJuros({ uf, impostoDevido: 25_000, dataObito: '2026-05-10', dataPagamento: '2027-12-20', via: 'JUDICIAL' });
+        const vencimento = faltando.find(falta => falta.startsWith('a data de vencimento'));
+
+        expect(vencimento).toMatch(/[^.]\)$/);
+    });
+
     it('é exportado pelo pacote', () => {
         ['calcularMultaEJuros', 'LEIS_DE_MULTA_E_JUROS', 'selicDoMes', 'ULTIMO_MES_DA_SELIC'].forEach(nome => expect(pacote).toHaveProperty(nome));
     });
