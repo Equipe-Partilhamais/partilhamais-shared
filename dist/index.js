@@ -18,6 +18,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 // Fonte ÚNICA da lógica de partilha, ITCD e honorários (evita a divergência FE/BE — bug B7).
 __exportStar(require("./services/successionCore"), exports);
 __exportStar(require("./services/itcdStrategies"), exports);
+__exportStar(require("./services/multaEJuros"), exports);
 __exportStar(require("./services/notaryFeeEngine"), exports);
 __exportStar(require("./services/fiscalUnitsApi"), exports);
 __exportStar(require("./services/partilha"), exports);
