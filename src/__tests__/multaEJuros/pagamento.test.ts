@@ -81,9 +81,10 @@ describe('multa de mora pela lei do primeiro dia de atraso', () => {
         expect(pagar(uf, vencimento, depoisDe(vencimento, dias), { dataObito: undefined }).multaDeMora.valor).toBe(valor);
     });
 
-    it('CE: o vencimento de 31/12/2026 já atrasa sob a lei nova, que não foi lida', () => {
+    it('CE: a lei de 2027 manteve 0,15% ao dia, até 15%', () => {
         expect(pagar('CE', '2026-12-30', '2027-02-10').multaDeMora.valor).toBe(630); // 42 dias × 0,15%
-        expect(pagar('CE', '2026-12-31', '2027-02-10').multaDeMora).toMatchObject({ valor: null, status: 'INDETERMINADO' });
+        expect(pagar('CE', '2026-12-31', '2027-02-10').multaDeMora).toMatchObject({ valor: 615, regras: [expect.objectContaining({ norma: 'Lei/CE nº 20.075/2026' })] });
+        expect(pagar('CE', '2027-01-10', depoisDe('2027-01-10', 101)).multaDeMora.valor).toBe(1_500);
     });
 
     it('RJ e MG: a regra depende da data do óbito, que é pedida quando falta', () => {
@@ -228,9 +229,10 @@ describe('juros mês a mês, quando falta uma parte ou a lei muda', () => {
         expect(pagar('MG', '2012-01-10', '2012-05-10', { dataObito: '2011-07-14' }).jurosDeMora).toMatchObject({ valor: 415.52, percentual: 3.71 });
     });
 
-    it('CE: os meses de 2027 esperam a leitura da lei nova', () => {
-        // SELIC de novembro (0,97) e dezembro (1,12) de 2026 = 2,09%; janeiro e fevereiro de 2027 sem regra
-        const { jurosDeMora } = pagar('CE', '2026-10-13', '2027-02-10');
-        expect(jurosDeMora).toMatchObject({ valor: 209, status: 'PARCIAL' });
+    it('CE: em 2027 os juros seguem pela SELIC, e só falta o mês ainda não publicado', () => {
+        // SELIC de novembro (0,97) e dezembro (1,12) de 2026, mais 1% em fevereiro = 3,09%; a de janeiro de 2027 não saiu
+        const resultado = pagar('CE', '2026-10-13', '2027-02-10');
+        expect(resultado.jurosDeMora).toMatchObject({ valor: 309, status: 'PARCIAL' });
+        expect(resultado.avisos.map(({ codigo }) => codigo)).toContain('SELIC_NAO_PUBLICADA');
     });
 });

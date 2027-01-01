@@ -7,14 +7,12 @@ const LEI_13417 = { norma: 'Lei/CE nº 13.417/2003', url: `${SEFAZ_CEARA}/Lei_n%
 const LEI_15812 = { norma: 'Lei/CE nº 15.812/2015', url: `${SEFAZ_CEARA}/Lei_n%C2%BA_15.812,_de_2015.pdf`, fonte: 'OFICIAL' };
 const DECRETO_32082 = { norma: 'Decreto/CE nº 32.082/2016', url: `${SEFAZ_CEARA}/Decreto_n%C2%BA_32.082,_de_2016.pdf`, fonte: 'OFICIAL' };
 const LEI_20075 = { norma: 'Lei/CE nº 20.075/2026', url: 'https://www.legisweb.com.br/legislacao/?id=506852', fonte: 'SECUNDARIA' };
-// O Diário Oficial de 22/12/2026 recusou o acesso, e o repositório privado passou a bloquear a leitura.
-const LEI_NOVA_NAO_LIDA = (0, regras_1.naoCalculada)('NAO_VERIFICADA', 'a Lei/CE nº 20.075/2026, em vigor desde 01/01/2027, ainda não teve os artigos de multa e juros conferidos no Diário Oficial');
 const PRAZO_DA_LEI_PROCESSUAL = {
     texto: 'No Ceará, a multa do inventário sobe para 20% "quando o atraso ultrapassar 180 dias". O cálculo conta os 180 dias do óbito, como diz o regulamento (Decreto nº 32.082/2016, arts. 38 e 63); a outra leitura, pelo texto da lei, conta do fim do prazo.',
     pergunta: 'No Ceará, até 31/12/2026, os 180 dias da multa de 20% contam do óbito (Decreto nº 32.082/2016, art. 63) ou do fim do prazo para abrir o inventário (Lei nº 15.812/2015, art. 34, I)?',
 };
 exports.CE = {
-    consultadaEm: '2026-12-31',
+    consultadaEm: '2027-01-01',
     aberturaDoInventario: [
         {
             ...LEI_13417,
@@ -43,12 +41,22 @@ exports.CE = {
             regra: (0, regras_1.multaPercentual)({ meses: 2 }, { percentual: 10 }, (0, regras_1.aposDiasDoObito)(20, 180)),
             controversia: { ...PRAZO_DA_LEI_PROCESSUAL, outraRegra: (0, regras_1.multaPercentual)({ meses: 2 }, { percentual: 10 }, (0, regras_1.aposDiasDeAtraso)(20, 180)) },
         },
-        { ...LEI_20075, desde: '2027-01-01', artigo: 'art. 54, I', regra: LEI_NOVA_NAO_LIDA },
+        {
+            ...LEI_20075,
+            desde: '2027-01-01',
+            artigo: 'art. 54, I',
+            regra: (0, regras_1.multaPercentual)({ meses: 2 }, { percentual: 10 }, (0, regras_1.aposDiasDeAtraso)(20, 180)),
+            controversia: {
+                texto: 'No Ceará, desde 2027, a multa do inventário sobe para 20% "quando o atraso ultrapassar 180 dias". O cálculo conta os 180 dias do fim do prazo de dois meses, como diz a lei nova, ainda sem regulamento; a outra leitura conta do óbito, como fazia o regulamento anterior (Decreto nº 32.082/2016, art. 63).',
+                outraRegra: (0, regras_1.multaPercentual)({ meses: 2 }, { percentual: 10 }, (0, regras_1.aposDiasDoObito)(20, 180)),
+                pergunta: 'No Ceará, desde 2027, os 180 dias da multa de 20% (Lei nº 20.075/2026, art. 54, I) contam do fim do prazo para abrir o inventário ou do óbito, como no regulamento anterior?',
+            },
+        },
     ],
     multaDeMora: [
         { ...LEI_13417, desde: '2004-01-01', artigo: 'art. 19', regra: (0, regras_1.moraPorDia)(0.3, 21) },
         { ...LEI_15812, desde: '2016-01-01', artigo: 'art. 33', regra: (0, regras_1.moraPorDia)(0.15, 15) },
-        { ...LEI_20075, desde: '2027-01-01', artigo: 'art. 36', regra: LEI_NOVA_NAO_LIDA },
+        { ...LEI_20075, desde: '2027-01-01', artigo: 'art. 36', regra: (0, regras_1.moraPorDia)(0.15, 15) },
     ],
     jurosDeMora: [
         {
@@ -68,12 +76,27 @@ exports.CE = {
                 pergunta: 'No Ceará, os juros do ITCD (Decreto nº 32.082/2016, art. 41, parágrafo único) começam no mês seguinte ao do vencimento e incluem 1% no mês do pagamento?',
             },
         },
-        { ...LEI_20075, desde: '2027-01-01', artigo: 'não lido', regra: LEI_NOVA_NAO_LIDA },
+        {
+            // O § 1º fixou o início no mês seguinte ao do vencimento; a taxa do mês do pagamento continua sem regra.
+            ...LEI_20075,
+            desde: '2027-01-01',
+            artigo: 'art. 37',
+            regra: regras_1.SELIC_MAIS_UM_NO_PAGAMENTO,
+            controversia: {
+                texto: 'No Ceará, a lei de 2026 soma a SELIC desde o mês seguinte ao do vencimento, mas não diz a taxa do mês do pagamento. O cálculo cobra 1% nesse mês (a taxa do CTN, art. 161, § 1º); a outra leitura não cobra esse 1%.',
+                outraRegra: { ...regras_1.SELIC_MAIS_UM_NO_PAGAMENTO, noMesDoPagamento: 0 },
+                pergunta: 'No Ceará, desde 2027, os juros do ITCMD (Lei nº 20.075/2026, art. 37) incluem 1% no mês do pagamento?',
+            },
+        },
     ],
     prazoDePagamento: [
         { ...LEI_13417, desde: '2004-01-01', artigo: 'art. 13', texto: 'Dia 10 do terceiro mês seguinte ao do lançamento.' },
         { ...LEI_15812, desde: '2016-01-01', artigo: 'art. 22', texto: '60 dias da notificação da Fazenda.' },
-        { ...LEI_20075, desde: '2027-01-01', artigo: 'art. 34', texto: 'O prazo passou para o regulamento, ainda não conferido.' },
+        { ...LEI_20075, desde: '2027-01-01', artigo: 'art. 34', texto: 'A lei deixou o prazo para o regulamento, ainda não localizado.' },
     ],
-    outrasPenalidades: ['Fraude, dolo ou simulação: três vezes o imposto (Decreto nº 32.082/2016, art. 63, III).'],
+    outrasPenalidades: [
+        'Até 31/12/2026, fraude, dolo ou simulação: três vezes o imposto (Decreto nº 32.082/2016, art. 63, III).',
+        'Desde 2027, imposto não recolhido e lançado de ofício: 75% do imposto (Lei nº 20.075/2026, art. 54, II).',
+        'Desde 2027, bem ou direito fora da declaração sem justificativa: 5% do imposto sobre ele, até 20% do imposto total (Lei nº 20.075/2026, art. 57, II).',
+    ],
 };
