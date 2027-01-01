@@ -11,8 +11,8 @@ const DIVIDAS_ATE_2012: DividasItcd = {
     fonte: 'a Lei/RS nº 8.821/1989, art. 12, § 3º, proibia abater dívidas até ser revogada pela Lei nº 14.136/2012, e o TJRS declarou o dispositivo inconstitucional na ADI nº 70007457880',
 };
 
-// Entre o óbito e a avaliação podem passar muitos anos de correção do índice, o que nas tabelas
-// antigas muda a faixa. Índice maior só baixa o imposto: por isso a dúvida some onde ele já é o mínimo.
+// Entre o óbito e a avaliação podem passar muitos anos de correção do índice, o que muda a faixa.
+// Índice maior só baixa o imposto: por isso a dúvida some onde ele já é o mínimo.
 const indiceDaAvaliacao = (acimaDe?: number): RessalvaItcd => ({
     acimaDe,
     texto:
@@ -108,12 +108,14 @@ export const RS: LeiItcdUf = {
                 emUnidadeFiscal: true,
                 faixas: emFaixas([2_000, 0], [10_000, 0.03], [30_000, 0.04], [50_000, 0.05], [Infinity, 0.06]),
                 artigos: 'art. 18',
+                ressalvas: [indiceDaAvaliacao()],
             },
             doacao: {
                 metodo: 'SOBRE_O_TOTAL',
                 emUnidadeFiscal: true,
                 faixas: emFaixas([10_000, 0.03], [Infinity, 0.04]),
                 artigos: 'art. 19',
+                ressalvas: [indiceDaAvaliacao(10_000)],
             },
         },
     ],

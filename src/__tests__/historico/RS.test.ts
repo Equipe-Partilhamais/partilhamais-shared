@@ -133,3 +133,18 @@ describe('RS: véspera e primeiro dia de cada mudança', () => {
         expect(calcular(1_000_000, '1998-01-01').vigencia).toBe('VIGENTE');
     });
 });
+
+describe('RS desde 2016: a faixa também é medida pelo índice da data da avaliação', () => {
+    it.each(['2016-06-10', '2018-06-10', '2026-06-10'])('herança com imposto avisa, no óbito de %s', dataDoObito => {
+        expect(calcular(300_000, dataDoObito).warningMessage).toContain('data da avaliação');
+    });
+
+    it('doação na alíquota maior avisa; na menor não, porque índice maior não a muda', () => {
+        expect(calcular(1_000_000, '2018-06-10', 'DOACAO').warningMessage).toContain('data da avaliação');
+        expect(calcular(100_000, '2018-06-10', 'DOACAO').warningMessage ?? '').not.toContain('data da avaliação');
+    });
+
+    it('herança isenta não avisa', () => {
+        expect(calcular(10_000, '2018-06-10').warningMessage ?? '').not.toContain('data da avaliação');
+    });
+});

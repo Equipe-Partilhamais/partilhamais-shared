@@ -241,7 +241,7 @@ describe('o que cada lei tem de próprio', () => {
 
 describe('avisos: só quando o ponto muda o imposto do caso', () => {
     it('lei com alíquota sobre o total avisa da LC 227/2026 desde 14/01/2026', () => {
-        expect(imposto('RS', 1_000_000, '2026-01-13').warningMessage).toBeUndefined();
+        expect(imposto('RS', 1_000_000, '2026-01-13').warningMessage).not.toContain('227/2026');
         expect(imposto('RS', 1_000_000, '2026-01-14').warningMessage).toContain('227/2026');
         expect(imposto('BA', 150_000).warningMessage).toBeUndefined();
         expect(imposto('SP', 1_000_000).warningMessage).toBeUndefined();
