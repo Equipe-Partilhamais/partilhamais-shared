@@ -26,8 +26,39 @@ const doacaoDesde2025: RegraItcd = {
     artigos: 'art. 168, II',
 };
 
+const porParentesco = aliquotaUnica(0.02, 'art. 168, I');
+
+const ATE_MARCO_DE_2017 = {
+    ...CTE_AL,
+    causaMortis: porParentesco,
+    emRevisao:
+        'até 30/03/2017 (herança) e 31/12/2016 (doação) a alíquota dependia do parentesco: 2% para parentes consanguíneos até o 2º grau (filhos, pais, netos, avós e irmãos) ' +
+        'e 4% para os demais. O cálculo usa 2%; para cônjuge, sobrinhos, tios e não parentes, o imposto é o dobro',
+} as const;
+
 export const AL: LeiItcdUf = {
     tabelas: [
+        {
+            // Eficácia no 30º dia da publicação, de 12/06/1989 (art. 197).
+            ...ATE_MARCO_DE_2017,
+            desde: '1989-07-12',
+            norma: 'Lei/AL nº 5.077/1989, redação original',
+            doacao: porParentesco,
+        },
+        {
+            // Os 4%, antes dos "demais graus de parentesco", passaram a valer para as "demais hipóteses".
+            ...ATE_MARCO_DE_2017,
+            desde: '2004-01-01',
+            norma: 'Lei/AL nº 5.077/1989, redação da Lei nº 6.374/2003',
+            doacao: porParentesco,
+        },
+        {
+            // A Lei nº 7.861/2016 vale desde 1º/01/2017 na doação; na herança, que subiu, só depois de 90 dias.
+            ...ATE_MARCO_DE_2017,
+            desde: '2017-01-01',
+            norma: 'Lei/AL nº 5.077/1989, redação da Lei nº 6.374/2003 na herança e da Lei nº 7.861/2016 na doação',
+            doacao: aliquotaUnica(0.02, 'art. 168, II'),
+        },
         {
             ...CTE_AL,
             desde: '2017-03-31',

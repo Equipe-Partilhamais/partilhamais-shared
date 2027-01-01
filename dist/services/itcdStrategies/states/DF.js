@@ -2,39 +2,125 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DF = void 0;
 const tabelas_1 = require("../tabelas");
+const SINJ = 'https://www.sinj.df.gov.br/sinj/Norma';
+/** Base de legislação da Receita do DF: `tipo` 4 é lei complementar; 5, lei; 452, ato declaratório da SUREC. */
+const naReceitaDoDf = (numero, ano, tipo) => `https://ww1.receita.fazenda.df.gov.br/legislacao/visualizar-legislacao?txtNumero=${numero}&txtAno=${ano}&txtTipo=${tipo}&txtParte=.`;
+const LIDA_NA_RECEITA = { fonte: 'OFICIAL', consultadaEm: '2026-12-31' };
+const LEI_3804 = naReceitaDoDf(3804, 2006, 5);
+const ALIQUOTA_DE_4 = 0.04;
+/** De 2007 a 15/10/2015 a lei só falava em "patrimônio transmitido pelo de cujus", e a Receita negava a isenção pelo espólio. */
+const isencaoPelaHerancaInteira = (limite, ...ressalvas) => ({
+    ...(0, tabelas_1.aliquotaUnica)(ALIQUOTA_DE_4, 'art. 9º'),
+    isencao: { limite, medidaPor: 'TOTAL', efeito: 'SO_ATE_O_LIMITE', artigo: 'art. 6º, II' },
+    ressalvas: [
+        {
+            ate: limite,
+            texto: 'a isenção do art. 6º, II, olhava o "patrimônio transmitido pelo de cujus", e a Lei nº 5.549/2015 só depois a mediu por herdeiro. ' +
+                'O cálculo compara o limite com a herança inteira; comparado com o quinhão, não haveria imposto.',
+        },
+        ...ressalvas,
+    ],
+});
+/** O limite de 2007 e de 2008 foi corrigido pelo INPC, mas só aparece em despachos, e não em ato declaratório. */
+const limiteCorrigidoSemAto = (limiteDosDespachos, valorEscrito) => [false, true].map(comVariosBeneficiarios => ({
+    acimaDe: 60000,
+    ate: limiteDosDespachos,
+    ...(comVariosBeneficiarios && { comVariosBeneficiarios }),
+    texto: `a lei manda corrigir todo ano o limite de R$ 60.000,00 da isenção, mas os atos declaratórios deste ano não trazem o valor corrigido; despachos da Receita do DF usaram ${valorEscrito}. ` +
+        'O cálculo usa R$ 60.000,00; com o limite corrigido, a herança entre os dois valores seria isenta.',
+}));
+const ateOutubroDe2015 = (ano, norma, url, causaMortis) => ({
+    ...LIDA_NA_RECEITA,
+    desde: `${ano}-01-01`,
+    norma: `Lei/DF nº 3.804/2006, redação original${norma}`,
+    url,
+    causaMortis,
+    doacao: (0, tabelas_1.aliquotaUnica)(ALIQUOTA_DE_4, 'art. 9º'),
+});
+const comLimiteDoAto = (ano, limite, ato, url) => ateOutubroDe2015(ano, `, com o limite do Ato Declaratório ${ato}`, url, isencaoPelaHerancaInteira(limite));
+/** Isenção medida por herdeiro, em vigor desde 16/10/2015. */
+const isencaoPorHerdeiro = (limite, desde) => {
+    const pelaLei6466 = desde >= '2020-01-01';
+    const [artigo, citacao] = pelaLei6466
+        ? ['Lei/DF nº 6.466/2019, art. 6º, V', 'a isenção da Lei nº 6.466/2019, art. 6º, V, fala em "patrimônio transmitido pelo de cujus", e o § 5º']
+        : ['art. 6º, II e § 3º', 'a isenção da Lei nº 3.804/2006, art. 6º, II, fala em "patrimônio transmitido pelo de cujus", e o § 3º'];
+    return {
+        isencao: { limite, medidaPor: 'QUINHAO', efeito: 'SO_ATE_O_LIMITE', artigo },
+        ressalvas: [
+            {
+                sobreValorIsento: true,
+                comVariosBeneficiarios: true,
+                acimaDe: limite,
+                texto: `${citacao}, em patrimônio transmitido "ao herdeiro". ` +
+                    'O cálculo compara o limite com o quinhão; comparado com a herança inteira, haveria imposto.',
+            },
+        ],
+    };
+};
+const comAliquotaUnicaPorHerdeiro = (desde, limite, ato, url) => ({
+    ...LIDA_NA_RECEITA,
+    desde,
+    norma: `Lei/DF nº 3.804/2006, com a isenção da Lei nº 5.549/2015 e o limite do Ato Declaratório ${ato}`,
+    url,
+    causaMortis: { ...(0, tabelas_1.aliquotaUnica)(ALIQUOTA_DE_4, 'art. 9º'), ...isencaoPorHerdeiro(limite, desde) },
+    doacao: (0, tabelas_1.aliquotaUnica)(ALIQUOTA_DE_4, 'art. 9º'),
+});
 /** Os limites são corrigidos todo ano pelo INPC (LC/DF nº 435/2001) e publicados em ato declaratório. */
-const tabelaDoAno = (ano, [primeiroLimite, segundoLimite, limiteDaIsencao], ato, url) => {
+const tabelaProgressiva = (desde, [primeiroLimite, segundoLimite, limiteDaIsencao], ato, url, consultadaEm = '2026-12-31') => {
     const regra = {
         metodo: 'FAIXA_A_FAIXA',
         faixas: (0, tabelas_1.emFaixas)([primeiroLimite, 0.04], [segundoLimite, 0.05], [Infinity, 0.06]),
         artigos: 'art. 9º',
     };
     return {
-        desde: `${ano}-01-01`,
+        desde,
         norma: `Lei/DF nº 3.804/2006, redação da Lei nº 5.549/2015, com os limites do ${ato}`,
         url,
         fonte: 'OFICIAL',
-        consultadaEm: '2026-12-30',
-        causaMortis: {
-            ...regra,
-            isencao: { limite: limiteDaIsencao, medidaPor: 'QUINHAO', efeito: 'SO_ATE_O_LIMITE', artigo: 'Lei/DF nº 6.466/2019, art. 6º, V' },
-            ressalvas: [
-                {
-                    sobreValorIsento: true,
-                    comVariosBeneficiarios: true,
-                    acimaDe: limiteDaIsencao,
-                    texto: 'a isenção da Lei nº 6.466/2019, art. 6º, V, fala em "patrimônio transmitido pelo de cujus", e o § 5º, em patrimônio transmitido "ao herdeiro". ' +
-                        'O cálculo compara o limite com o quinhão; comparado com a herança inteira, haveria imposto.',
-                },
-            ],
-        },
+        consultadaEm,
+        causaMortis: { ...regra, ...isencaoPorHerdeiro(limiteDaIsencao, desde) },
         doacao: regra,
     };
 };
-const SINJ = 'https://www.sinj.df.gov.br/sinj/Norma';
+const tabelaDoAno = (ano, limites, ato, url) => tabelaProgressiva(`${ano}-01-01`, limites, ato, url, '2026-12-30');
+const tabelaDoAtoDaSurec = (ano, numero, limites) => tabelaProgressiva(`${ano}-01-01`, limites, `Ato Declaratório SUREC nº ${numero}/${ano - 1}`, naReceitaDoDf(numero, ano - 1, 452));
 const ATO_DE_2025 = `${SINJ}/f240766a60394ab39e3945edaebe4280/seec_sefaz_surec_atd_38_2024.html`;
+const ATO_DE_2016 = naReceitaDoDf(100, 2015, 452);
 exports.DF = {
     tabelas: [
+        {
+            // A lei manda produzir efeitos desde 1º de março de 1988, antes dela mesma: vale a data do novo sistema tributário (ADCT, art. 34).
+            ...LIDA_NA_RECEITA,
+            desde: '1989-03-01',
+            norma: 'Lei/DF nº 10/1988',
+            url: naReceitaDoDf(10, 1988, 5),
+            causaMortis: (0, tabelas_1.aliquotaUnica)(ALIQUOTA_DE_4, 'art. 6º'),
+            doacao: (0, tabelas_1.aliquotaUnica)(ALIQUOTA_DE_4, 'art. 6º'),
+            dividas: {
+                abate: 'controvertido',
+                fonte: 'a Lei/DF nº 10/1988 não tratava das dívidas do falecido, e o Decreto nº 16.116/1994, art. 8º, só deduzia a parte do preço do bem que ele não tinha pagado',
+            },
+        },
+        ateOutubroDe2015(2007, '', LEI_3804, isencaoPelaHerancaInteira(60000, ...limiteCorrigidoSemAto(61557.24, 'R$ 61.557,24'))),
+        ateOutubroDe2015(2008, '', LEI_3804, isencaoPelaHerancaInteira(60000, ...limiteCorrigidoSemAto(64503.14, 'R$ 64.503,14'))),
+        comLimiteDoAto(2009, 69146.61, 'DIRAR nº 23/2008', naReceitaDoDf(23, 2008, 151)),
+        comLimiteDoAto(2010, 72030.03, 'SUREC nº 1/2010', naReceitaDoDf(1, 2010, 452)),
+        comLimiteDoAto(2011, 76409.45, 'SUREC nº 2/2010', naReceitaDoDf(2, 2010, 452)),
+        comLimiteDoAto(2012, 81123.91, 'SUREC nº 3/2011', naReceitaDoDf(3, 2011, 452)),
+        comLimiteDoAto(2013, 85958.9, 'SUREC nº 2/2012', naReceitaDoDf(2, 2012, 452)),
+        comLimiteDoAto(2014, 90755.41, 'SUREC nº 108/2013', naReceitaDoDf(108, 2013, 452)),
+        comLimiteDoAto(2015, 96500.22, 'SUREC nº 106/2014', naReceitaDoDf(106, 2014, 452)),
+        comAliquotaUnicaPorHerdeiro('2015-10-16', 96500.22, 'SUREC nº 106/2014', naReceitaDoDf(106, 2014, 452)),
+        comAliquotaUnicaPorHerdeiro('2016-01-01', 107086.3, 'SUREC nº 100/2015', ATO_DE_2016),
+        // As alíquotas da Lei nº 5.549/2015 esperaram 90 dias; a isenção por herdeiro valeu na publicação.
+        tabelaProgressiva('2016-01-14', [1000000, 2000000, 107086.3], 'texto da lei e a isenção do Ato Declaratório SUREC nº 100/2015', LEI_3804),
+        tabelaDoAtoDaSurec(2017, 81, [1073900, 2147800, 114999.98]),
+        tabelaDoAtoDaSurec(2018, 106, [1094733.66, 2189467.32, 117230.98]),
+        tabelaDoAtoDaSurec(2019, 9, [1133706.18, 2267412.36, 121404.4]),
+        tabelaDoAtoDaSurec(2020, 11, [1171912.08, 2343824.16, 125495.73]),
+        tabelaDoAtoDaSurec(2021, 26, [1232851.51, 2465703.02, 132021.51]),
+        tabelaDoAtoDaSurec(2022, 29, [1367972.04, 2735944.07, 146491.07]),
+        tabelaDoAtoDaSurec(2023, 22, [1449639.96, 2899279.93, 155236.58]),
         // O ato de 2025 publica, ao lado dos novos, os limites de 2024.
         tabelaDoAno(2024, [1505451.1, 3010902.2, 161213.19], 'Ato Declaratório SUREC nº 38/2024 (valores de 2024)', ATO_DE_2025),
         tabelaDoAno(2025, [1578314.94, 3156629.87, 169015.91], 'Ato Declaratório SUREC nº 38/2024', ATO_DE_2025),
@@ -46,5 +132,6 @@ exports.DF = {
     naoAplicado: [
         'Correção da base de cálculo pelo INPC até o vencimento (art. 8º).',
         'Soma das doações entre as mesmas pessoas nos últimos 12 meses (art. 9º, § 2º).',
+        'De 1997 a 2006, isenção da herança de até 600 UPDF do dono de um só imóvel, usado como moradia (Lei nº 1.343/1996).',
     ],
 };

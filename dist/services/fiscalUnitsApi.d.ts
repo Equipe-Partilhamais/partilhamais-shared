@@ -7,6 +7,13 @@ export type FiscalUnitPeriodicidade = 'ANUAL' | 'MENSAL';
 export interface FiscalUnitVigencia {
     /** Início da vigência do valor, em AAAA-MM-DD. */
     vigenciaInicio: string;
+    /**
+     * Último dia em que o valor vale (AAAA-MM-DD, inclusive). Obrigatório nos pontos anteriores a
+     * 2025: é o que impede um ano ou mês que não foi achado de sair com o valor do vizinho.
+     */
+    vigenciaFim?: string;
+    /** Nome da unidade neste período, quando a lei da época usava outra (ex.: UFIR). */
+    unidade?: string;
     value: number;
     source: string;
     /**

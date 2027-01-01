@@ -11,6 +11,7 @@ const perfilUf_1 = require("../itcdStrategies/perfilUf");
 const warnings_1 = require("../itcdStrategies/warnings");
 const money_1 = require("../../utils/money");
 const formatters_1 = require("../../utils/formatters");
+const cadastroDeHerdeiros_1 = require("./cadastroDeHerdeiros");
 const valoracao_1 = require("./valoracao");
 // MOTOR DE PARTILHA — fonte única (CALC-09). Era `calculatePartition` em DUAS cópias mantidas
 // à mão (frontend `services/calculationService.ts` e backend `src/lib/calculationService.ts`),
@@ -28,7 +29,9 @@ const PELO_SUCESSOR = '*SUCESSOR';
 // 2026.12.29.1: excesso de quinhão só é doação quando declarado; quotas testamentárias por base;
 // abatimento comprovado do ITCD.
 // 2026.12.30.1: ITCD das 27 UFs por tabela com vigência, norma e artigo; isenções por valor.
-exports.PARTITION_ENGINE_VERSION = 'shared-partilha-2026.12.30.1';
+// 2026.12.31.1: descendentes do mesmo grau por cabeça; colação do pré-morto por quem o representa;
+// reserva de 1/4 só olha quem concorre; cadastro incompleto trava a minuta.
+exports.PARTITION_ENGINE_VERSION = 'shared-partilha-2026.12.31.1';
 const DEFAULT_SETTINGS = {
     applyInventoryDiscount: false,
     selectedState: 'MG',
@@ -121,7 +124,11 @@ function calcular(data, semPassivo) {
     const feeMetadata = data.feeMetadata ?? undefined;
     const deathDate = deceased.deathDate ?? undefined;
     const currentAssets = assets.filter(a => a.type !== 'ADIANTAMENTO');
-    const advancements = assets.filter(a => a.type === 'ADIANTAMENTO');
+    // Doação a quem não está no cadastro não tem quem a confira: somada ao monte, os quinhões passariam
+    // do que existe para partilhar.
+    const todosOsAdiantamentos = assets.filter(a => a.type === 'ADIANTAMENTO');
+    const adiantamentosSemDonatario = todosOsAdiantamentos.filter(a => !heirs.some(h => h.id === a.beneficiaryId));
+    const advancements = todosOsAdiantamentos.filter(a => !adiantamentosSemDonatario.includes(a));
     // CALC-08: valor de cada bem já em centavos (a titularidade parcial gera fração de centavo).
     const getAssetValue = (asset) => (0, money_1.roundMoney)((0, valoracao_1.getAssetEffectiveValue)(asset, valuationBasis));
     // A dívida vinculada acompanha o bem: a parte que cabe a um bem fora da partilha oficial sai com ele.
@@ -332,6 +339,23 @@ function calcular(data, semPassivo) {
     // A renúncia não atinge a meação, que não é herança: o cônjuge renunciante segue meeiro.
     const spouseInherits = hasSpouse && !(spousePerson && (0, successionCore_1.isExcludedFromSuccession)(toSuccessionHeir(spousePerson)));
     const hasCompulsoryHeirs = stirpes.length > 0 || calledAscendants.length > 0 || spouseInherits;
+    avisos.push(...(0, cadastroDeHerdeiros_1.avisosDoCadastroDeHerdeiros)(allHeirs, {
+        descendentesChamados: stirpes.flatMap(st => st.members.map(m => m.heir.id)),
+        colateraisChamados: collateralShares.map(m => m.heir.id),
+        colateraisSaoChamados: stirpes.length === 0 && calledAscendants.length === 0 && !spouseInherits,
+        contemplados: heirs.filter(h => h.testamentaryMode || quotasDoHerdeiro(h).length > 0).map(h => h.id),
+    }));
+    if (adiantamentosSemDonatario.length > 0) {
+        avisos.push({
+            codigo: 'ADIANTAMENTO_SEM_DONATARIO',
+            categoria: 'VOCACAO_HEREDITARIA',
+            gravidade: 'EXIGE_CONFIRMACAO',
+            mensagem: `Adiantamento de legítima sem donatário no cadastro (${adiantamentosSemDonatario.map(a => a.description || a.id).join(', ')}): ` +
+                'ficou fora da colação. Indique quem recebeu a doação; se for filho já falecido, cadastre-o como pré-morto.',
+            fundamento: 'CC, arts. 2.002 e 2.009',
+            bens: adiantamentosSemDonatario.map(a => a.id),
+        });
+    }
     // ===== Revisão 3: incoerência entre regime de bens e cônjuge/companheiro =====
     // O cálculo NÃO muda aqui: o regime e o cadastro decidem meação e concorrência, e o motor segue
     // o que foi informado. Só a incoerência passa a aparecer — e trava a minuta quando altera a
@@ -552,7 +576,8 @@ function calcular(data, semPassivo) {
         const privatePool = availableForHeirs * (1 - rhoPartilha);
         let stirpePrivateShare = 0;
         const numStirpes = stirpes.length;
-        const hasHybridDescendants = descendants.some(d => d.subtype === 'FILHO_UNILATERAL');
+        // Art. 1.832: a reserva depende de o cônjuge ser ascendente dos herdeiros COM QUE CONCORRER.
+        const hasHybridDescendants = stirpes.some(st => st.members.some(m => (0, successionCore_1.childOfDeceased)(descendants, m.heir).subtype === 'FILHO_UNILATERAL'));
         if (spouseCompetes && isPartial) {
             // Comunhão parcial / união estável: o cônjuge concorre só nos PARTICULARES (art. 1.829, I).
             let spousePrivateShare;
@@ -614,9 +639,22 @@ function calcular(data, semPassivo) {
         const totalWeight = collateralShares.reduce((sum, m) => sum + m.weight, 0);
         collateralShares.forEach(member => addLegitimateShare(getTarget(member.heir.id, member.heir.name, 'COLATERAL'), totalWeight > 0 ? availableForHeirs * (member.weight / totalWeight) : 0));
     }
-    targets.forEach(t => {
-        t.advancementValue = somaReais(advancements.filter(a => a.beneficiaryId === t.personId).map(getAssetValue));
+    // Art. 2.009: quem representa o pai confere a doação que ele recebeu, na proporção do que herda
+    // por ele. Sem representante, a doação fica com o próprio donatário, que não recebe mais nada.
+    const conferidoPor = new Map();
+    const conferir = (personId, valor) => conferidoPor.set(personId, [...(conferidoPor.get(personId) ?? []), valor]);
+    const representantes = stirpes.flatMap(st => st.members).filter(m => m.represented);
+    advancements.forEach(adiantamento => {
+        const donatario = adiantamento.beneficiaryId;
+        const conferentes = representantes.filter(m => m.represented?.some(r => r.id === donatario));
+        if (conferentes.length === 0) {
+            conferir(donatario, getAssetValue(adiantamento));
+            return;
+        }
+        (0, money_1.distributeCents)((0, money_1.toCents)(getAssetValue(adiantamento)), conferentes.map(m => m.weight))
+            .forEach((centavos, i) => conferir(conferentes[i].heir.id, (0, money_1.fromCents)(centavos)));
     });
+    targets.forEach(t => { t.advancementValue = somaReais(conferidoPor.get(t.personId) ?? []); });
     // Arts. 2.002/2.003 e 2.017: o donatário cujo adiantamento supera o quinhão sai da partilha
     // dos bens remanescentes, que são redivididos entre os demais.
     const physicalToShare = targets.reduce((sum, t) => sum + (t.theoreticalValue - t.advancementValue), 0);

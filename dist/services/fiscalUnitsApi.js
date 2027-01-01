@@ -1,10 +1,7 @@
 "use strict";
-// Unidades fiscais estaduais usadas nas tabelas e nas isenções do ITCD.
-// O ITCD é regido pela norma vigente na data do fato gerador (óbito ou doação), portanto o
-// valor da unidade NÃO pode ser "o mais recente": tem de ser o que vigorava naquela competência.
-// Por isso cada UF guarda uma SÉRIE `{ vigenciaInicio, value }` resolvida por data, e não um escalar.
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.fiscalUnitsApi = void 0;
+const unidadesHistoricas_1 = require("./unidadesHistoricas");
 // Nenhum ponto da série foi conferido: `pesquisa` marca a origem da norma, não a homologação.
 // A assinatura humana (advogado do escritório) continua pendente em TODAS as UFs.
 const pesquisa = (vigenciaInicio, value, source) => ({
@@ -24,7 +21,7 @@ const upfMt = (vigenciaInicio, value, portaria, diario) => pesquisa(vigenciaInic
 const ufpSe = (vigenciaInicio, value, portaria, diario) => pesquisa(vigenciaInicio, value, `Portaria SEFAZ/SE nº ${portaria}, DOE/SE de ${diario}`);
 // Séries levantadas em lei/portaria estadual e reconferidas em fonte oficial em 30/12/2026.
 // Nenhuma foi homologada: `conferida` continua `false` em todos os pontos.
-const SERIES = {
+const SERIES_ATUAIS = {
     MT: {
         id: 'UPF_MT',
         name: 'UPF/MT',
@@ -78,7 +75,7 @@ const SERIES = {
         vigencias: [
             pesquisa('2025-01-01', 6.02969, 'Instrução Normativa SEFAZ-CE nº 155, de 10/12/2024, efeitos a partir de 1º/01/2025'),
             pesquisa('2026-01-01', 6.29872, 'Instrução Normativa SEFAZ-CE nº 152, de 12/12/2025, DOE de 16/12/2025, efeitos a partir de 1º/01/2026'),
-            pesquisa('2027-01-01', 6.60208, 'Instrução Normativa SEFAZ-CE nº 125, de 16/12/2026, DOE de 17/12/2026, efeitos a partir de 1º/01/2027; valor lido em repositório e na imprensa, não no DOE'),
+            pesquisa('2027-01-01', 6.60208, 'Instrução Normativa SEFAZ-CE nº 125, de 16/12/2026, DOE de 17/12/2026, efeitos a partir de 1º/01/2027; valor confirmado na tabela da SEFAZ-CE'),
         ],
     },
     RJ: {
@@ -234,7 +231,6 @@ const SERIES = {
         description: 'Unidade Padrão Fiscal do Estado do Pará',
         periodicidade: 'ANUAL',
         vigencias: [
-            pesquisa('2024-01-01', 4.5782, 'Valor citado em ato da SEMAS, DOE/PA de 18/12/2024; portaria da SEFA não localizada'),
             pesquisa('2025-01-01', 4.8013, 'Portaria SEFA/PA nº 708, de 18/12/2024, citada no DOE/PA de 08/01/2025'),
             pesquisa('2026-01-01', 5.0155, 'Portaria SEFA/PA nº 640, de 15/12/2025, citada no DOE/PA de 16/01/2026'),
             pesquisa('2027-01-01', 5.2571, 'Portaria SEFA/PA nº 878, de 15/12/2026, DOE/PA de 16/12/2026'),
@@ -295,6 +291,21 @@ const SERIES = {
         ],
     },
 };
+/**
+ * UF que só usou unidade fiscal no passado: a série existe para o cálculo dos óbitos antigos, mas
+ * não entra na lista de índices em uso nem na de índices pendentes.
+ */
+const serieSoHistorica = (uf, vigencias) => {
+    const nome = vigencias[vigencias.length - 1].unidade ?? uf;
+    return { id: `HISTORICA_${uf}`, name: nome, description: nome, periodicidade: 'ANUAL', vigencias };
+};
+const SERIES = { ...SERIES_ATUAIS };
+Object.entries(unidadesHistoricas_1.UNIDADES_HISTORICAS).forEach(([uf, antigas]) => {
+    if (antigas.length === 0)
+        return;
+    const atual = SERIES_ATUAIS[uf];
+    SERIES[uf] = atual ? { ...atual, vigencias: [...antigas, ...atual.vigencias] } : serieSoHistorica(uf, antigas);
+});
 const parseDate = (value) => {
     if (!value)
         return null;
@@ -331,6 +342,10 @@ const resolveVigencia = (series, referenceDate) => {
     if (!found) {
         return { entry: chosen, outdated: true, lacuna: false, competenciaAlvo };
     }
+    if (chosen.vigenciaFim) {
+        const fim = parseDate(chosen.vigenciaFim);
+        return { entry: chosen, outdated: !fim || target.getTime() > fim.getTime(), lacuna: false, competenciaAlvo };
+    }
     if (series.periodicidade === 'MENSAL') {
         // Numa série mensal, "o ponto anterior" é índice de OUTRO mês. Ele é devolvido para o
         // cálculo não parar, mas sempre marcado — antes disso o buraco era preenchido em silêncio.
@@ -360,7 +375,7 @@ exports.fiscalUnitsApi = {
         const { entry, outdated, lacuna, competenciaAlvo } = resolveVigencia(series, referenceDate);
         return {
             id: series.id,
-            name: series.name,
+            name: entry.unidade ?? series.name,
             description: series.description,
             periodicidade: series.periodicidade,
             value: entry.value,
@@ -375,11 +390,11 @@ exports.fiscalUnitsApi = {
             conferida: entry.conferida,
         };
     },
-    getAllUnits: (referenceDate) => Object.keys(SERIES)
+    getAllUnits: (referenceDate) => Object.keys(SERIES_ATUAIS)
         .map(uf => exports.fiscalUnitsApi.getUnit(uf, referenceDate))
         .filter((unit) => unit !== null),
     /** Séries cuja última vigência conhecida é anterior ao ano informado — insumo externo pendente. */
-    listSeriesPendentes: (year) => Object.entries(SERIES)
+    listSeriesPendentes: (year) => Object.entries(SERIES_ATUAIS)
         .map(([uf, series]) => ({
         uf,
         name: series.name,
@@ -391,7 +406,7 @@ exports.fiscalUnitsApi = {
      * anual). É o que permite à tela avisar de antemão qual competência vai sair com ressalva.
      */
     listLacunasMensais: (uf, year) => {
-        const series = SERIES[uf];
+        const series = SERIES_ATUAIS[uf];
         if (!series || series.periodicidade !== 'MENSAL')
             return [];
         const publicados = new Set(series.vigencias.map(v => v.vigenciaInicio.slice(0, 7)));

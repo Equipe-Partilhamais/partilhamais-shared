@@ -1,4 +1,4 @@
-import { LeiItcdUf, RegraItcd } from '../tabelas';
+import { aliquotaUnica, LeiItcdUf, RegraItcd } from '../tabelas';
 
 const regra: RegraItcd = {
     metodo: 'SOBRE_O_TOTAL',
@@ -11,6 +11,19 @@ const regra: RegraItcd = {
 
 export const RO: LeiItcdUf = {
     tabelas: [
+        {
+            desde: '1989-03-01',
+            norma: 'Lei/RO nº 217/1988',
+            url: 'http://ditel.casacivil.ro.gov.br/COTEL/Livros/Files/L217.pdf',
+            fonte: 'OFICIAL',
+            consultadaEm: '2026-12-31',
+            causaMortis: aliquotaUnica(0.05, 'art. 25'),
+            doacao: aliquotaUnica(0.05, 'art. 25'),
+            dividas: { abate: 'controvertido', fonte: 'Lei/RO nº 217/1988: não manda abater nem proíbe' },
+            emRevisao:
+                'a Lei nº 217/1988 tem duas regras: o art. 25 fixa 5%, e o art. 9º cobra 50%, 75% ou 100% da alíquota máxima do Senado, ' +
+                'conforme o valor em OTN, índice extinto em 1989. O cálculo usa os 5%; pelo art. 9º, com o teto de 8% da Resolução nº 9/1992, seriam 4%, 6% ou 8%',
+        },
         {
             desde: '2001-01-01',
             norma: 'Lei/RO nº 959/2000',

@@ -382,7 +382,7 @@ export interface ItcdPorBeneficiario {
  * Categoria do aviso. As do ITCD são as mesmas de `classifyItcdWarning` (a tela e o DOCX já
  * sabem rotulá-las); as demais são da partilha.
  */
-export type CategoriaAvisoCalculo = ItcdWarningCategory | 'LEGITIMA' | 'REGIME_DE_BENS' | 'EMOLUMENTOS';
+export type CategoriaAvisoCalculo = ItcdWarningCategory | 'LEGITIMA' | 'VOCACAO_HEREDITARIA' | 'REGIME_DE_BENS' | 'EMOLUMENTOS';
 
 /**
  * EXIGE_CONFIRMACAO: a minuta não pode sair sem o advogado confirmar, explicitamente, que leu.
@@ -445,7 +445,15 @@ export type CodigoAvisoCalculo =
     /** Revisão: base por quinhão adotada só pelo CTN, sem norma estadual registrada. */
     | 'BASE_QUINHAO_SO_PELO_CTN'
     /** Revisão 4: atribuição de bem com dívida vinculada maior que o valor (saldo negativo; excesso do outro vira doação). */
-    | 'ATRIBUICAO_COM_LIQUIDO_NEGATIVO';
+    | 'ATRIBUICAO_COM_LIQUIDO_NEGATIVO'
+    /** Neto ou sobrinho sem o filho ou irmão que ele representa. */
+    | 'PARENTESCO_SEM_VINCULO'
+    /** Pessoa do tipo OUTROS sem disposição testamentária: não recebe nada. */
+    | 'PARENTESCO_NAO_DEFINIDO'
+    /** Neto ou sobrinho cujo pai ou mãe está vivo e herda. */
+    | 'DESCENDENTE_DE_HERDEIRO_VIVO'
+    /** Adiantamento cujo donatário não está no cadastro: fora da colação. */
+    | 'ADIANTAMENTO_SEM_DONATARIO';
 
 export interface AvisoCalculo {
     /** Código estável: é por ele que a tela e o DOCX decidem o que mostrar. */
