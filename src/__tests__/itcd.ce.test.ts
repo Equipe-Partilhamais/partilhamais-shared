@@ -65,13 +65,14 @@ describe('CE — partilha e vigência', () => {
         expect(ce.tabelaRevogadaEm).toBeUndefined();
     });
 
-    it('a lei nova vale para óbitos desde 01/01/2027; sem Ufirce publicada, o valor é só referência', () => {
-        expect(partilha('2026-12-31').ce.calculoIndeterminado).toBe(false);
-        const { r, ce } = partilha('2027-01-01');
+    it('a lei nova e a Ufirce de 2027 valem para óbitos desde 01/01/2027', () => {
+        expect(partilha('2026-12-31').ce.legalText).toContain('15.812/2015');
+        const { ce } = partilha('2027-01-01');
         expect(ce.legalText).toContain('20.075/2026');
-        expect(ce.calculoIndeterminado).toBe(true);
+        expect(ce.calculoIndeterminado).toBe(false);
+        // Base de R$ 103.785,44 (150.000 - 7.000 x 6,60208): 66.020,80 x 2% + 37.764,64 x 4% = R$ 2.831,00 por herdeiro
+        expect(ce.taxAmount).toBeCloseTo(5_662, 2);
         expect(ce.tabelaRevogadaEm).toBeUndefined();
-        expect(r.avisos.find(aviso => aviso.codigo === 'INDICE_FISCAL_FORA_DA_VIGENCIA')!.gravidade).toBe('EXIGE_CONFIRMACAO');
     });
 
     it('óbito anterior a 2016 continua indeterminado, pela lei anterior', () => {

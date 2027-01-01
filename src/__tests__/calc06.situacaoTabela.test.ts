@@ -74,21 +74,18 @@ describe('CALC-06 — no resultado da partilha (tela e DOCX) e na minuta', () =>
         expect(resultado.minuta.motivos.find(motivo => motivo.codigo === 'TABELA_EM_REVISAO')?.ufs).toEqual(['AM']);
     });
 
-    it.each([
-        ['CE', 'sem Ufirce de 2027', 'INDICE_FISCAL_FORA_DA_VIGENCIA'],
-        ['AP', 'sem a UPF/AP do mês', 'INDICE_FISCAL_FORA_DA_VIGENCIA'],
-    ])('doação em %s %s: o total sai como indeterminado', (residenceState, _motivo, codigo) => {
+    it('doação em AP sem a UPF/AP do mês: o total sai como indeterminado', () => {
         const resultado = calculatePartition(
             caso({
                 settings: { excessTreatment: 'GIFT' },
                 deceased: { deathDate: '2027-04-10', lastResidenceState: 'MG' },
-                heirs: [filho('c1', { residenceState: 'MG' }), filho('c2', { residenceState })],
+                heirs: [filho('c1', { residenceState: 'MG' }), filho('c2', { residenceState: 'AP' })],
                 assets: [conta('conta', 400_000, { assignments: [{ personId: 'c1', percentage: 100, value: 400_000 }] })],
             })
         );
         expect(resultado.donationBreakdown[0]).toEqual(expect.objectContaining({ calculoIndeterminado: true, semUnidadeFiscal: true }));
         expect(resultado.itcdIndeterminado).toBe(true);
-        expect(resultado.minuta.motivos.map(motivo => motivo.codigo)).toContain(codigo);
+        expect(resultado.minuta.motivos.map(motivo => motivo.codigo)).toContain('INDICE_FISCAL_FORA_DA_VIGENCIA');
     });
 
     it('o parentesco e o total da herança chegam à tabela (AC)', () => {
