@@ -87,6 +87,13 @@ describe('multa de mora pela lei do primeiro dia de atraso', () => {
         expect(pagar('CE', '2027-01-10', depoisDe('2027-01-10', 101)).multaDeMora.valor).toBe(1_500);
     });
 
+    it('RR: avisa que a LC nº 387/2026 pode dispensar a multa de mora, e mantém os juros', () => {
+        const ressalvas = pagar('RR', '2026-11-10', '2027-01-15').avisos.filter(({ codigo }) => codigo === 'RESSALVA');
+        expect(ressalvas).toHaveLength(1);
+        expect(ressalvas[0].mensagem).toContain('denúncia espontânea');
+        expect(ressalvas[0].mensagem).not.toContain('não foi lida');
+    });
+
     it('RJ e MG: a regra depende da data do óbito, que é pedida quando falta', () => {
         expect(pagar('RJ', '2025-03-10', '2025-04-10', { dataObito: undefined }).multaDeMora.status).toBe('NAO_INFORMADO');
         expect(pagar('MG', '2025-03-10', '2025-04-10', { dataObito: undefined }).multaDeMora.status).toBe('NAO_INFORMADO');

@@ -50,11 +50,15 @@ describe('RO desde 2001: Lei nº 959/2000, com a UPF/RO de cada ano', () => {
         expect(calcular(85_000, '2019-01-01').taxAmount).toBeCloseTo(1_700, 2);
     });
 
-    it.each([2001, ...Array.from({ length: 19 }, (_, indice) => 2006 + indice)])('a UPF/RO de %d está na série', ano => {
+    it.each(Array.from({ length: 24 }, (_, indice) => 2001 + indice))('a UPF/RO de %d está na série', ano => {
         expect(calcular(100_000, `${ano}-07-01`).semUnidadeFiscal).toBe(false);
     });
 
-    it.each([2002, 2003, 2004, 2005])('a UPF/RO de %d não foi localizada: o imposto sai indeterminado', ano => {
-        expect(calcular(100_000, `${ano}-07-01`).semUnidadeFiscal).toBe(true);
+    it('a UPF/RO de 2002 a 2005 é a da tabela da SEFIN', () => {
+        const upf = (ano: number) => calcular(100_000, `${ano}-07-01`).fiscalUnitUsed?.value;
+        expect([2002, 2003, 2004, 2005].map(upf)).toEqual([21.14, 26.06, 28.64, 32.14]);
+        // 1.250 UPF de 2005: R$ 40.175,00.
+        expect(calcular(40_175, '2005-07-01').taxAmount).toBeCloseTo(803.5, 2); // 2%
+        expect(calcular(40_176, '2005-07-01').taxAmount).toBeCloseTo(1_205.28, 2); // 3%
     });
 });
