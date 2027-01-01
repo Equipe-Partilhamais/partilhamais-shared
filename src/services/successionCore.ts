@@ -56,7 +56,12 @@ export type SuccessionHeir = {
     siblingBond?: 'BILATERAL' | 'UNILATERAL';
 };
 
-export type StirpeMember = { heir: SuccessionHeir; weight: number };
+export type StirpeMember = {
+    heir: SuccessionHeir;
+    weight: number;
+    /** Quem o herdeiro representa, do mais próximo do falecido ao mais remoto. Ausente se sucede por direito próprio. */
+    represented?: SuccessionHeir[];
+};
 
 export const isRenouncer = (h: SuccessionHeir): boolean => h.successionExclusion === 'RENUNCIA';
 
@@ -147,47 +152,63 @@ export const resolveRepresentatives = (
         // Ninguém sucede representando renunciante (art. 1.811).
         if (isRenouncer(child)) continue;
         if (inheritsInOwnRight(child)) {
-            branches.push([{ heir: child, weight: 1 }]);
+            branches.push([{ heir: child, weight: 1, represented: [represented] }]);
             continue;
         }
         const sub = resolveRepresentatives(heirs, child, visited, depth + 1);
-        if (sub.length > 0) branches.push(sub);
+        if (sub.length > 0) branches.push(sub.map(m => ({ ...m, represented: [represented, ...(m.represented ?? [])] })));
     }
 
     if (branches.length === 0) return [];
     const branchWeight = 1 / branches.length;
-    return branches.flatMap(branch => branch.map(m => ({ heir: m.heir, weight: m.weight * branchWeight })));
+    return branches.flatMap(branch => branch.map(m => ({ ...m, weight: m.weight * branchWeight })));
+};
+
+type DescendantStirpe = { childId: string; members: StirpeMember[] };
+
+/**
+ * Chama os descendentes a partir de um grau. Havendo alguém que herde por si, cada pessoa do grau
+ * forma uma estirpe. Não havendo, são chamados os do grau seguinte, que então estão todos no mesmo
+ * grau e sucedem por direito próprio e POR CABEÇA (arts. 1.833 e 1.835).
+ */
+const callDescendantsFrom = (heirs: SuccessionHeir[], sameDegree: SuccessionHeir[], depth: number): DescendantStirpe[] => {
+    if (sameDegree.length === 0 || depth > MAX_REPRESENTATION_DEPTH) return [];
+    const childrenOf = (parents: SuccessionHeir[]) => heirs.filter(h => parents.some(p => p.id === h.parentId));
+    const accepting = sameDegree.filter(h => !isRenouncer(h));
+
+    if (accepting.some(inheritsInOwnRight)) {
+        return accepting
+            .map(h => ({
+                childId: h.id,
+                // Pré-morto, indigno ou deserdado: os descendentes representam (arts. 1.851 e 1.816).
+                members: inheritsInOwnRight(h)
+                    ? [{ heir: h, weight: 1 }]
+                    : resolveRepresentatives(heirs, h, new Set<string>([h.id]), 1),
+            }))
+            .filter(stirpe => stirpe.members.length > 0);
+    }
+
+    const nextDegree = callDescendantsFrom(heirs, childrenOf(accepting), depth + 1);
+    if (nextDegree.length > 0) return nextDegree;
+    // Art. 1.811, parte final: renunciando todos os da classe, os filhos dos renunciantes vêm à
+    // sucessão por direito próprio e por cabeça.
+    return callDescendantsFrom(heirs, childrenOf(sameDegree.filter(isRenouncer)), depth + 1);
 };
 
 /** Estirpes dos descendentes, já com a representação resolvida. */
-export const buildDescendantSharesWithRepresentation = (
-    heirs: SuccessionHeir[]
-): { stirpes: { childId: string; members: StirpeMember[] }[] } => {
-    const children = heirs.filter(h => h.type === 'DESCENDENTE' && !h.parentId);
-    const stirpes: { childId: string; members: StirpeMember[] }[] = [];
+export const buildDescendantSharesWithRepresentation = (heirs: SuccessionHeir[]): { stirpes: DescendantStirpe[] } => ({
+    stirpes: callDescendantsFrom(heirs, heirs.filter(h => h.type === 'DESCENDENTE' && !h.parentId), 1),
+});
 
-    for (const c of children) {
-        if (isRenouncer(c)) continue;
-        if (inheritsInOwnRight(c)) {
-            stirpes.push({ childId: c.id, members: [{ heir: c, weight: 1 }] });
-            continue;
-        }
-        // Pré-morto, indigno ou deserdado: os descendentes representam (arts. 1.851 e 1.816).
-        const members = resolveRepresentatives(heirs, c, new Set<string>([c.id]), 1);
-        if (members.length > 0) stirpes.push({ childId: c.id, members });
+/** O filho do falecido de quem o descendente vem: é a filiação dele que conta no art. 1.832. */
+export const childOfDeceased = (heirs: SuccessionHeir[], descendant: SuccessionHeir): SuccessionHeir => {
+    let current = descendant;
+    for (let depth = 0; depth < MAX_REPRESENTATION_DEPTH && current.parentId; depth++) {
+        const parent = heirs.find(h => h.id === current.parentId);
+        if (!parent) break;
+        current = parent;
     }
-
-    if (stirpes.length > 0) return { stirpes };
-
-    // Art. 1.811, parte final: renunciando todos os da classe, os filhos dos
-    // renunciantes vêm à sucessão por direito próprio e POR CABEÇA — cada um é uma
-    // estirpe, porque aqui não há representação.
-    const renouncers = children.filter(isRenouncer);
-    heirs
-        .filter(h => inheritsInOwnRight(h) && renouncers.some(r => r.id === h.parentId))
-        .forEach(h => stirpes.push({ childId: h.id, members: [{ heir: h, weight: 1 }] }));
-
-    return { stirpes };
+    return current;
 };
 
 // Grau do colateral pelo subtipo: 'SOBRINHO' = 3º grau; os demais subtipos

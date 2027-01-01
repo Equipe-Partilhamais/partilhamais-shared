@@ -9,7 +9,7 @@
 // emolumentos. Os tipos usam união de strings (e não os enums de cada app) porque os enums dos
 // dois repositórios são `string enum` com os mesmos valores e são atribuíveis a estas uniões.
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.allocateDebtByState = exports.getPrivateEstateFactor = exports.getCommonEstateFactor = exports.isPreCompetenceChangeDeath = exports.ITCD_COMPETENCE_CHANGE_DATE = exports.inofficiousReductionFactors = exports.buildCollateralShares = exports.siblingQuota = exports.collateralDegree = exports.buildDescendantSharesWithRepresentation = exports.resolveRepresentatives = exports.MAX_REPRESENTATION_DEPTH = exports.splitAmongAscendants = exports.callAscendants = exports.ascendantDegree = exports.spouseShareWithAscendants = exports.shouldSpouseCompeteWithDescendants = exports.inheritsInOwnRight = exports.isExcludedFromSuccession = exports.isRenouncer = void 0;
+exports.allocateDebtByState = exports.getPrivateEstateFactor = exports.getCommonEstateFactor = exports.isPreCompetenceChangeDeath = exports.ITCD_COMPETENCE_CHANGE_DATE = exports.inofficiousReductionFactors = exports.buildCollateralShares = exports.siblingQuota = exports.collateralDegree = exports.childOfDeceased = exports.buildDescendantSharesWithRepresentation = exports.resolveRepresentatives = exports.MAX_REPRESENTATION_DEPTH = exports.splitAmongAscendants = exports.callAscendants = exports.ascendantDegree = exports.spouseShareWithAscendants = exports.shouldSpouseCompeteWithDescendants = exports.inheritsInOwnRight = exports.isExcludedFromSuccession = exports.isRenouncer = void 0;
 const isRenouncer = (h) => h.successionExclusion === 'RENUNCIA';
 exports.isRenouncer = isRenouncer;
 const isExcludedFromSuccession = (h) => !!h.successionExclusion;
@@ -90,47 +90,64 @@ const resolveRepresentatives = (heirs, represented, visited, depth) => {
         if ((0, exports.isRenouncer)(child))
             continue;
         if ((0, exports.inheritsInOwnRight)(child)) {
-            branches.push([{ heir: child, weight: 1 }]);
+            branches.push([{ heir: child, weight: 1, represented: [represented] }]);
             continue;
         }
         const sub = (0, exports.resolveRepresentatives)(heirs, child, visited, depth + 1);
         if (sub.length > 0)
-            branches.push(sub);
+            branches.push(sub.map(m => ({ ...m, represented: [represented, ...(m.represented ?? [])] })));
     }
     if (branches.length === 0)
         return [];
     const branchWeight = 1 / branches.length;
-    return branches.flatMap(branch => branch.map(m => ({ heir: m.heir, weight: m.weight * branchWeight })));
+    return branches.flatMap(branch => branch.map(m => ({ ...m, weight: m.weight * branchWeight })));
 };
 exports.resolveRepresentatives = resolveRepresentatives;
-/** Estirpes dos descendentes, já com a representação resolvida. */
-const buildDescendantSharesWithRepresentation = (heirs) => {
-    const children = heirs.filter(h => h.type === 'DESCENDENTE' && !h.parentId);
-    const stirpes = [];
-    for (const c of children) {
-        if ((0, exports.isRenouncer)(c))
-            continue;
-        if ((0, exports.inheritsInOwnRight)(c)) {
-            stirpes.push({ childId: c.id, members: [{ heir: c, weight: 1 }] });
-            continue;
-        }
-        // Pré-morto, indigno ou deserdado: os descendentes representam (arts. 1.851 e 1.816).
-        const members = (0, exports.resolveRepresentatives)(heirs, c, new Set([c.id]), 1);
-        if (members.length > 0)
-            stirpes.push({ childId: c.id, members });
+/**
+ * Chama os descendentes a partir de um grau. Havendo alguém que herde por si, cada pessoa do grau
+ * forma uma estirpe. Não havendo, são chamados os do grau seguinte, que então estão todos no mesmo
+ * grau e sucedem por direito próprio e POR CABEÇA (arts. 1.833 e 1.835).
+ */
+const callDescendantsFrom = (heirs, sameDegree, depth) => {
+    if (sameDegree.length === 0 || depth > exports.MAX_REPRESENTATION_DEPTH)
+        return [];
+    const childrenOf = (parents) => heirs.filter(h => parents.some(p => p.id === h.parentId));
+    const accepting = sameDegree.filter(h => !(0, exports.isRenouncer)(h));
+    if (accepting.some(exports.inheritsInOwnRight)) {
+        return accepting
+            .map(h => ({
+            childId: h.id,
+            // Pré-morto, indigno ou deserdado: os descendentes representam (arts. 1.851 e 1.816).
+            members: (0, exports.inheritsInOwnRight)(h)
+                ? [{ heir: h, weight: 1 }]
+                : (0, exports.resolveRepresentatives)(heirs, h, new Set([h.id]), 1),
+        }))
+            .filter(stirpe => stirpe.members.length > 0);
     }
-    if (stirpes.length > 0)
-        return { stirpes };
-    // Art. 1.811, parte final: renunciando todos os da classe, os filhos dos
-    // renunciantes vêm à sucessão por direito próprio e POR CABEÇA — cada um é uma
-    // estirpe, porque aqui não há representação.
-    const renouncers = children.filter(exports.isRenouncer);
-    heirs
-        .filter(h => (0, exports.inheritsInOwnRight)(h) && renouncers.some(r => r.id === h.parentId))
-        .forEach(h => stirpes.push({ childId: h.id, members: [{ heir: h, weight: 1 }] }));
-    return { stirpes };
+    const nextDegree = callDescendantsFrom(heirs, childrenOf(accepting), depth + 1);
+    if (nextDegree.length > 0)
+        return nextDegree;
+    // Art. 1.811, parte final: renunciando todos os da classe, os filhos dos renunciantes vêm à
+    // sucessão por direito próprio e por cabeça.
+    return callDescendantsFrom(heirs, childrenOf(sameDegree.filter(exports.isRenouncer)), depth + 1);
 };
+/** Estirpes dos descendentes, já com a representação resolvida. */
+const buildDescendantSharesWithRepresentation = (heirs) => ({
+    stirpes: callDescendantsFrom(heirs, heirs.filter(h => h.type === 'DESCENDENTE' && !h.parentId), 1),
+});
 exports.buildDescendantSharesWithRepresentation = buildDescendantSharesWithRepresentation;
+/** O filho do falecido de quem o descendente vem: é a filiação dele que conta no art. 1.832. */
+const childOfDeceased = (heirs, descendant) => {
+    let current = descendant;
+    for (let depth = 0; depth < exports.MAX_REPRESENTATION_DEPTH && current.parentId; depth++) {
+        const parent = heirs.find(h => h.id === current.parentId);
+        if (!parent)
+            break;
+        current = parent;
+    }
+    return current;
+};
+exports.childOfDeceased = childOfDeceased;
 // Grau do colateral pelo subtipo: 'SOBRINHO' = 3º grau; os demais subtipos
 // colaterais cadastráveis hoje são irmãos, 2º grau.
 const collateralDegree = (h) => (h.subtype === 'SOBRINHO' ? 3 : 2);

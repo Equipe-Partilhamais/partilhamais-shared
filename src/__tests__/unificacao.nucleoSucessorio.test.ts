@@ -43,6 +43,7 @@ describe('vocação hereditária — descendentes', () => {
 
     it('representação desce até bisnetos dividindo por estirpe, não por cabeça (art. 1.855)', () => {
         const heirs = [
+            herdeiro({ id: 'f1', subtype: 'FILHO' }),
             herdeiro({ id: 'f2', subtype: 'FILHO', isPreDeceased: true }),
             herdeiro({ id: 'n1', subtype: 'NETO', parentId: 'f2' }),
             herdeiro({ id: 'n2', subtype: 'NETO', parentId: 'f2', isPreDeceased: true }),
@@ -53,7 +54,7 @@ describe('vocação hereditária — descendentes', () => {
         const { stirpes } = buildDescendantSharesWithRepresentation(heirs);
 
         // n1 leva metade do ramo; os dois bisnetos dividem a outra metade.
-        expect(pesos(stirpes[0].members)).toEqual({ n1: 0.5, b1: 0.25, b2: 0.25 });
+        expect(pesos(stirpes[1].members)).toEqual({ n1: 0.5, b1: 0.25, b2: 0.25 });
     });
 
     it('ninguém representa renunciante, mas o indigno é representado (arts. 1.811/1.816)', () => {
