@@ -42,8 +42,8 @@ describe('séries de unidades fiscais', () => {
     });
 
     it('lista as séries que ainda não têm o índice do ano pedido', () => {
-        // CE: ato de 2027 não publicado até 30/12/2026. AP: a tabela é mensal e janeiro ainda não saiu.
-        expect(fiscalUnitsApi.listSeriesPendentes(2027).map(item => item.uf).sort()).toEqual(['AP', 'CE']);
+        // AP: a tabela é mensal e janeiro ainda não saiu.
+        expect(fiscalUnitsApi.listSeriesPendentes(2027).map(item => item.uf).sort()).toEqual(['AP']);
     });
 
     it('índice dentro da vigência e sem assinatura não vira aviso: fica em `conferida`', () => {

@@ -78,6 +78,7 @@ const SERIES = {
         vigencias: [
             pesquisa('2025-01-01', 6.02969, 'Instrução Normativa SEFAZ-CE nº 155, de 10/12/2024, efeitos a partir de 1º/01/2025'),
             pesquisa('2026-01-01', 6.29872, 'Instrução Normativa SEFAZ-CE nº 152, de 12/12/2025, DOE de 16/12/2025, efeitos a partir de 1º/01/2026'),
+            pesquisa('2027-01-01', 6.60208, 'Instrução Normativa SEFAZ-CE nº 125, de 16/12/2026, DOE de 17/12/2026, efeitos a partir de 1º/01/2027; valor lido em repositório e na imprensa, não no DOE'),
         ],
     },
     RJ: {
