@@ -5,7 +5,7 @@ const regras_1 = require("./regras");
 const CODIGO_TRIBUTARIO = { norma: 'Lei/TO nº 1.287/2001', url: 'https://www.al.to.leg.br/arquivo/68306', fonte: 'OFICIAL' };
 const redacao = (lei) => ({ ...CODIGO_TRIBUTARIO, norma: `Lei/TO nº 1.287/2001, redação da Lei nº ${lei}` });
 exports.TO = {
-    consultadaEm: '2026-12-31',
+    consultadaEm: '2027-01-01',
     aberturaDoInventario: [
         {
             ...CODIGO_TRIBUTARIO,
@@ -47,15 +47,15 @@ exports.TO = {
             ...CODIGO_TRIBUTARIO,
             desde: '2002-01-01',
             artigo: 'arts. 130 e 131, redação anterior',
-            regra: (0, regras_1.naoCalculada)('DEPENDE_DE_INDICE', 'até 27/04/2023 o Tocantins cobrava 1% ao mês mais a correção pelo IGP-DI, que o sistema não calcula'),
+            regra: (0, regras_1.naoCalculada)('DEPENDE_DE_INDICE', 'até 30/04/2023 o Tocantins cobrava 1% ao mês mais a correção pelo IGP-DI, que o sistema não calcula'),
         },
         {
             ...redacao('4.148/2023'),
-            desde: '2023-04-28',
+            desde: '2023-05-01',
             artigo: 'art. 131 e § 3º',
             regra: regras_1.SELIC_MAIS_UM_NO_PAGAMENTO,
             controversia: {
-                texto: 'No Tocantins, a lei manda somar a SELIC de cada mês "na conformidade do regulamento", que não foi lido. O cálculo usa o critério dos tributos federais (§ 3º): começa no mês seguinte ao do vencimento e cobra 1% no do pagamento; a outra leitura não cobra esse 1%.',
+                texto: 'No Tocantins, a lei manda somar a SELIC de cada mês "na conformidade do regulamento", e o do ITCD (Decreto nº 5.425/2016) não trata de juros. O cálculo usa o critério dos tributos federais (§ 3º): começa no mês seguinte ao do vencimento e cobra 1% no do pagamento; a outra leitura não cobra esse 1%.',
                 outraRegra: { ...regras_1.SELIC_MAIS_UM_NO_PAGAMENTO, noMesDoPagamento: 0 },
                 pergunta: 'No Tocantins, os juros do ITCD (Lei nº 1.287/2001, art. 131) começam no mês seguinte ao do vencimento e incluem 1% no mês do pagamento?',
             },
