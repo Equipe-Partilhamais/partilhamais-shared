@@ -19,6 +19,11 @@ const DIVIDAS_ATE_2015 = {
 };
 const regraAte2010 = (0, tabelas_1.aliquotaUnica)(0.04, 'art. 7º');
 const isencaoDoQuinhaoAte = (limite) => ({ limite, emUnidadeFiscal: true, medidaPor: 'QUINHAO', efeito: 'SO_ATE_O_LIMITE', artigo: 'art. 8º, I, "c"' });
+// O § 3º está no artigo das isenções e não diz se alcança as faixas do art. 15. Índice maior só baixa o imposto.
+const INDICE_DA_AVALIACAO = {
+    texto: 'a lei mede a isenção pela UFR-PI da data da avaliação (art. 8º, § 3º) e não diz se isso vale também para as faixas. O cálculo usa a da data do óbito. ' +
+        'Em avaliação feita anos depois, o índice é maior, e o imposto pode ser menor.',
+};
 const herancaDaLei6744 = (limiteDaIsencao) => ({
     metodo: 'FAIXA_A_FAIXA',
     emUnidadeFiscal: true,
@@ -26,6 +31,7 @@ const herancaDaLei6744 = (limiteDaIsencao) => ({
     faixaPor: 'TOTAL',
     isencao: isencaoDoQuinhaoAte(limiteDaIsencao),
     artigos: 'art. 15, I e §§ 1º e 2º',
+    ressalvas: [INDICE_DA_AVALIACAO],
 });
 const doacaoAte2025 = {
     ...(0, tabelas_1.aliquotaUnica)(0.04, 'art. 15, II'),
@@ -59,6 +65,7 @@ exports.PI = {
                 ...herancaDaLei6744(1000),
                 faixas: (0, tabelas_1.emFaixas)([20000, 0.02], [Infinity, 0.04]),
                 ressalvas: [
+                    INDICE_DA_AVALIACAO,
                     {
                         acimaDe: 500000,
                         texto: 'a Lei nº 6.744/2015 criou a alíquota de 6% acima de 500.000 UFR-PI e entrou em vigor na publicação, em 23/12/2015. O cálculo só a aplica ' +
@@ -102,6 +109,7 @@ exports.PI = {
                 faixaPor: 'TOTAL',
                 isencao: { limite: 15000, medidaPor: 'TOTAL', efeito: 'SO_ATE_O_LIMITE', artigo: 'art. 8º, I, "c"' },
                 artigos: 'art. 15, I e §§ 1º e 2º',
+                ressalvas: [INDICE_DA_AVALIACAO],
             },
             doacao: doacaoAte2025,
             dividas: DIVIDAS_ATE_2025,
@@ -116,6 +124,7 @@ exports.PI = {
                 faixas: faixasDesde2025,
                 isencao: { limite: 15000, medidaPor: 'TOTAL', efeito: 'SO_ATE_O_LIMITE', artigo: 'art. 8º, I, "c"' },
                 artigos: 'art. 15, I e §§ 1º e 2º',
+                ressalvas: [INDICE_DA_AVALIACAO],
             },
             doacao: {
                 metodo: 'FAIXA_A_FAIXA',

@@ -11,8 +11,8 @@ const DIVIDAS_ATE_2012 = {
     abate: 'controvertido',
     fonte: 'a Lei/RS nº 8.821/1989, art. 12, § 3º, proibia abater dívidas até ser revogada pela Lei nº 14.136/2012, e o TJRS declarou o dispositivo inconstitucional na ADI nº 70007457880',
 };
-// Entre o óbito e a avaliação podem passar muitos anos de correção do índice, o que nas tabelas
-// antigas muda a faixa. Índice maior só baixa o imposto: por isso a dúvida some onde ele já é o mínimo.
+// Entre o óbito e a avaliação podem passar muitos anos de correção do índice, o que muda a faixa.
+// Índice maior só baixa o imposto: por isso a dúvida some onde ele já é o mínimo.
 const indiceDaAvaliacao = (acimaDe) => ({
     acimaDe,
     texto: 'a lei mede a isenção e as faixas pelo valor do índice (UFIR ou UPF-RS) na data da avaliação, e o cálculo usa o da data do óbito ou da doação. ' +
@@ -102,12 +102,14 @@ exports.RS = {
                 emUnidadeFiscal: true,
                 faixas: (0, tabelas_1.emFaixas)([2000, 0], [10000, 0.03], [30000, 0.04], [50000, 0.05], [Infinity, 0.06]),
                 artigos: 'art. 18',
+                ressalvas: [indiceDaAvaliacao()],
             },
             doacao: {
                 metodo: 'SOBRE_O_TOTAL',
                 emUnidadeFiscal: true,
                 faixas: (0, tabelas_1.emFaixas)([10000, 0.03], [Infinity, 0.04]),
                 artigos: 'art. 19',
+                ressalvas: [indiceDaAvaliacao(10000)],
             },
         },
     ],
