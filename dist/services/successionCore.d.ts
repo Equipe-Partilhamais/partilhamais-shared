@@ -18,6 +18,8 @@ export type SuccessionHeir = {
 export type StirpeMember = {
     heir: SuccessionHeir;
     weight: number;
+    /** Quem o herdeiro representa, do mais próximo do falecido ao mais remoto. Ausente se sucede por direito próprio. */
+    represented?: SuccessionHeir[];
 };
 export declare const isRenouncer: (h: SuccessionHeir) => boolean;
 export declare const isExcludedFromSuccession: (h: SuccessionHeir) => boolean;
@@ -37,13 +39,16 @@ export declare const MAX_REPRESENTATION_DEPTH = 12;
  * representantes DELE (por estirpe), não por cabeça no monte.
  */
 export declare const resolveRepresentatives: (heirs: SuccessionHeir[], represented: SuccessionHeir, visited: Set<string>, depth: number) => StirpeMember[];
+type DescendantStirpe = {
+    childId: string;
+    members: StirpeMember[];
+};
 /** Estirpes dos descendentes, já com a representação resolvida. */
 export declare const buildDescendantSharesWithRepresentation: (heirs: SuccessionHeir[]) => {
-    stirpes: {
-        childId: string;
-        members: StirpeMember[];
-    }[];
+    stirpes: DescendantStirpe[];
 };
+/** O filho do falecido de quem o descendente vem: é a filiação dele que conta no art. 1.832. */
+export declare const childOfDeceased: (heirs: SuccessionHeir[], descendant: SuccessionHeir) => SuccessionHeir;
 export declare const collateralDegree: (h: SuccessionHeir) => number;
 export declare const siblingQuota: (h?: SuccessionHeir) => number;
 export declare const buildCollateralShares: (collaterals: SuccessionHeir[]) => StirpeMember[];
@@ -60,3 +65,4 @@ export declare const getCommonEstateFactor: (regime: SuccessionMaritalRegime, ha
 export declare const getPrivateEstateFactor: (_regime: SuccessionMaritalRegime, _hasSpouse: boolean) => number;
 /** Rateia o passivo do espólio entre as UFs proporcionalmente ao acervo de cada uma. */
 export declare const allocateDebtByState: <K>(valuesByState: Map<K, number>, totalDebt: number) => Map<K, number>;
+export {};

@@ -75,8 +75,15 @@ describe('CE — partilha e vigência', () => {
         expect(ce.tabelaRevogadaEm).toBeUndefined();
     });
 
-    it('óbito anterior a 2016 continua indeterminado, pela lei anterior', () => {
+    it('óbito de 2015 usa a lei anterior, que não deduzia as 7.000 Ufirces', () => {
         const { r, ce } = partilha('2015-12-31');
+        expect(ce.calculoIndeterminado).toBe(false);
+        expect(ce.legalText).toContain('13.417/2003');
+        expect(r.avisos.some(a => a.codigo === 'TABELA_FORA_DA_VIGENCIA')).toBe(false);
+    });
+
+    it('óbito anterior a 1996 continua indeterminado', () => {
+        const { r, ce } = partilha('1995-12-31');
         expect(ce.calculoIndeterminado).toBe(true);
         expect(ce.tabelaRevogadaEm).toBeUndefined();
         expect(r.avisos.find(a => a.codigo === 'TABELA_FORA_DA_VIGENCIA')!.mensagem).toContain('anterior ao início de vigência');

@@ -146,7 +146,7 @@ const SERIES_ATUAIS: Record<string, FiscalUnitSeries> = {
         vigencias: [
             pesquisa('2025-01-01', 6.02969, 'Instrução Normativa SEFAZ-CE nº 155, de 10/12/2024, efeitos a partir de 1º/01/2025'),
             pesquisa('2026-01-01', 6.29872, 'Instrução Normativa SEFAZ-CE nº 152, de 12/12/2025, DOE de 16/12/2025, efeitos a partir de 1º/01/2026'),
-            pesquisa('2027-01-01', 6.60208, 'Instrução Normativa SEFAZ-CE nº 125, de 16/12/2026, DOE de 17/12/2026, efeitos a partir de 1º/01/2027; valor lido em repositório e na imprensa, não no DOE'),
+            pesquisa('2027-01-01', 6.60208, 'Instrução Normativa SEFAZ-CE nº 125, de 16/12/2026, DOE de 17/12/2026, efeitos a partir de 1º/01/2027; valor confirmado na tabela da SEFAZ-CE'),
         ],
     },
     RJ: {
@@ -302,7 +302,6 @@ const SERIES_ATUAIS: Record<string, FiscalUnitSeries> = {
         description: 'Unidade Padrão Fiscal do Estado do Pará',
         periodicidade: 'ANUAL',
         vigencias: [
-            pesquisa('2024-01-01', 4.5782, 'Valor citado em ato da SEMAS, DOE/PA de 18/12/2024; portaria da SEFA não localizada'),
             pesquisa('2025-01-01', 4.8013, 'Portaria SEFA/PA nº 708, de 18/12/2024, citada no DOE/PA de 08/01/2025'),
             pesquisa('2026-01-01', 5.0155, 'Portaria SEFA/PA nº 640, de 15/12/2025, citada no DOE/PA de 16/01/2026'),
             pesquisa('2027-01-01', 5.2571, 'Portaria SEFA/PA nº 878, de 15/12/2026, DOE/PA de 16/12/2026'),

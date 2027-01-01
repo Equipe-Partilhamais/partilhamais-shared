@@ -3,15 +3,31 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.AC = void 0;
 const tabelas_1 = require("../tabelas");
 const LC_373 = { fonte: 'OFICIAL', consultadaEm: '2026-12-30' };
+const ISENCAO_DOS_IMOVEIS = {
+    texto: 'a Lei Complementar nº 271/2013, art. 8º, I, isentava os imóveis urbanos de até R$ 203.400,00 e os rurais de até R$ 135.600,00, ' +
+        'limites corrigidos todo ano pelo IPCA (art. 38). O cálculo cobra sobre todos os bens; com a isenção, o imposto seria menor.',
+};
 exports.AC = {
+    // A Lei Complementar nº 21/1988, em vigor até 2002, não fixava alíquota: remetia à que o Senado estabelecesse.
     tabelas: [
+        {
+            fonte: 'OFICIAL',
+            consultadaEm: '2026-12-31',
+            desde: '2003-01-01',
+            norma: 'Lei Complementar/AC nº 112/2002',
+            url: 'https://sefaz.ac.gov.br/2021/?p=12249',
+            causaMortis: (0, tabelas_1.aliquotaUnica)(0.04, 'art. 13'),
+            doacao: (0, tabelas_1.aliquotaUnica)(0.02, 'art. 14'),
+            dividas: { abate: true, fonte: 'Lei Complementar/AC nº 112/2002, art. 15, § 2º' },
+        },
         {
             ...LC_373,
             desde: '2014-01-01',
             norma: 'Lei Complementar/AC nº 271/2013',
             url: 'https://sefaz.ac.gov.br/2021/?p=12300',
-            causaMortis: (0, tabelas_1.aliquotaUnica)(0.04, 'art. 14'),
+            causaMortis: { ...(0, tabelas_1.aliquotaUnica)(0.04, 'art. 14'), ressalvas: [ISENCAO_DOS_IMOVEIS] },
             doacao: (0, tabelas_1.aliquotaUnica)(0.02, 'art. 15'),
+            dividas: { abate: true, fonte: 'Lei Complementar/AC nº 271/2013, art. 10, § 3º' },
         },
         {
             ...LC_373,
@@ -42,5 +58,8 @@ exports.AC = {
     ],
     dividas: { abate: true, fonte: 'Lei Complementar/AC nº 373/2020, art. 21, § 4º' },
     fonteQuinhao: 'Lei Complementar/AC nº 373/2020, art. 6º, § 2º',
-    naoAplicado: ['Isenção do único imóvel do monte, de até R$ 250.000,00 (art. 4º, I).'],
+    naoAplicado: [
+        'Isenção do único imóvel do monte, de até R$ 250.000,00 (art. 4º, I).',
+        'De 2003 a 2013, isenção do único imóvel de moradia, de até 500 salários mínimos, e do imóvel rural de subsistência (LC nº 112/2002, art. 5º, I e II).',
+    ],
 };

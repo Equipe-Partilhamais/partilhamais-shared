@@ -13,8 +13,27 @@ const regra = (limiteDaIsencao: number): RegraItcd => ({
     artigos: 'art. 9º',
 });
 
+// 300 UFR/SC viraram 403,67 UFIR pela Lei nº 10.065/1996 (Decreto nº 6.002/1990, art. 7º, VI).
+const regraAte2005: RegraItcd = {
+    metodo: 'FAIXA_A_FAIXA',
+    emUnidadeFiscal: true,
+    faixas: emFaixas([40_000, 0.02], [Infinity, 0.04]),
+    isencao: { limite: 403.67, medidaPor: 'QUINHAO', efeito: 'SO_ATE_O_LIMITE', artigo: 'art. 8º, VI' },
+    artigos: 'art. 7º',
+};
+
 export const SC: LeiItcdUf = {
     tabelas: [
+        {
+            desde: '1998-07-03',
+            norma: 'Lei/SC nº 7.540/1988, redação da Lei nº 10.789/1998',
+            url: 'https://legislacao.sef.sc.gov.br/html/leis/1988/lei_88_7540.htm',
+            fonte: 'OFICIAL',
+            consultadaEm: '2026-12-31',
+            causaMortis: regraAte2005,
+            doacao: regraAte2005,
+            dividas: { abate: 'controvertido', fonte: 'Lei/SC nº 7.540/1988, art. 6º: não manda abater nem proíbe' },
+        },
         {
             ...LEI_13136,
             desde: '2005-03-01',
