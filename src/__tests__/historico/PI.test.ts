@@ -73,4 +73,12 @@ describe('PI: histórico do ITCMD', () => {
     it('antes de 1º/03/1989 o cálculo é indeterminado', () => {
         expect(calcular(1_000_000, '1989-02-28').vigencia).toBe('ANTERIOR');
     });
+
+    it.each(['2015-12-23', '2018-06-10', '2024-06-10', '2025-06-10', '2026-06-10'])(
+        'herança com faixas avisa que a lei usa a UFR-PI da data da avaliação, no óbito de %s',
+        dataDoObito => {
+            expect(calcular(300_000, dataDoObito).warningMessage).toContain('data da avaliação');
+            expect(calcular(1_000, dataDoObito).warningMessage ?? '').not.toContain('data da avaliação');
+        },
+    );
 });
