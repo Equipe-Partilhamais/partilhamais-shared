@@ -11,9 +11,13 @@ const upfRo = (ano: number, value: number, source: string): FiscalUnitVigencia =
 const porResolucao = (ano: number, value: number, resolucao: string, diario: string): FiscalUnitVigencia =>
     upfRo(ano, value, `Resolução nº ${resolucao}/GAB/CRE (RO), DOE-RO de ${diario}`);
 
-// De 2002 a 2005 o valor não foi localizado em ato publicado.
+// Os valores conferem com a tabela da SEFIN (agenciavirtual.sefin.ro.gov.br, "Unidade Padrão Fiscal - UPF").
 export const RO: FiscalUnitVigencia[] = [
     upfRo(2001, 19.04, 'Decreto/RO nº 9.333/2000, art. 2º, DOE-RO nº 4.646, de 28/12/2000'),
+    porResolucao(2002, 21.14, '006/2001', '20/12/2001'),
+    porResolucao(2003, 26.06, '003/2002', '11/12/2002'),
+    porResolucao(2004, 28.64, '009/2003', '15/12/2003'),
+    porResolucao(2005, 32.14, '004/2004', '09/12/2004'),
     porResolucao(2006, 32.68, '006/2005', '12/12/2005'),
     porResolucao(2007, 33.85, '003/2006', '11/12/2006'),
     porResolucao(2008, 36.08, '002/2007', '18/12/2007'),

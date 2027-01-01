@@ -33,12 +33,12 @@ describe('mutações que sobreviveram', () => {
 });
 
 describe('travas novas', () => {
-    it('unidade fiscal fora da vigência (RO, óbito em 2003, UPF não localizada): aviso estruturado e trava', () => {
+    it('unidade fiscal fora da vigência (MG, óbito em 2001, índice não localizado): aviso estruturado e trava', () => {
         const r = calculatePartition(
-            caso({ deceased: { deathDate: '2003-03-01' }, heirs: [filho('f1'), filho('f2'), filho('f3')], assets: [bem('i', 1_000_000, { state: 'RO' })] })
+            caso({ deceased: { deathDate: '2001-03-01' }, heirs: [filho('f1'), filho('f2'), filho('f3')], assets: [bem('i', 1_000_000, { state: 'MG' })] })
         );
         const aviso = r.avisos.find(a => a.codigo === 'INDICE_FISCAL_FORA_DA_VIGENCIA')!;
-        expect(aviso).toEqual(expect.objectContaining({ categoria: 'INDICE_FISCAL', gravidade: 'EXIGE_CONFIRMACAO', ufs: ['RO'] }));
+        expect(aviso).toEqual(expect.objectContaining({ categoria: 'INDICE_FISCAL', gravidade: 'EXIGE_CONFIRMACAO', ufs: ['MG'] }));
         expect(r.minuta.exigeConfirmacao).toBe(true);
     });
 
