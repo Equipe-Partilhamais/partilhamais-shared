@@ -105,10 +105,17 @@ describe('multa por atraso na abertura do inventário, lei atual', () => {
         expect(abrir('PA', '2025-01-03', '2025-03-03').controvertido).toBe(false);
     });
 
-    it('CE: a partir de 2027 a lei nova não foi lida, e a multa fica indeterminada', () => {
+    it('CE: a Lei nº 20.075/2026 vale para o atraso que começa em 2027, mesmo em óbito de 2026', () => {
         expect(abrir('CE', '2026-11-16', '2027-01-15')).toMatchObject({ valor: 0, status: 'EM_DIA' });
-        expect(abrir('CE', '2026-11-16', '2027-01-20')).toMatchObject({ valor: null, status: 'INDETERMINADO' });
-        expect(abrir('CE', '2027-02-01', '2027-02-10')).toMatchObject({ valor: null, status: 'INDETERMINADO' });
+        expect(abrir('CE', '2026-11-16', '2027-01-20')).toMatchObject({ valor: 1_000, regras: [expect.objectContaining({ norma: 'Lei/CE nº 20.075/2026' })] });
+    });
+
+    it('CE: desde 2027 os 20% vêm depois de 180 dias de atraso; a outra leitura conta do óbito', () => {
+        // Óbito em 01/02/2027: prazo até 01/04/2027, e 180 dias de atraso em 28/09/2027.
+        expect(abrir('CE', '2027-02-01', '2027-04-01')).toMatchObject({ valor: 0, status: 'EM_DIA' });
+        expect(abrir('CE', '2027-02-01', '2027-04-02')).toMatchObject({ valor: 1_000, controvertido: false });
+        expect(abrir('CE', '2027-02-01', '2027-09-28')).toMatchObject({ valor: 1_000, controvertido: true, valorPelaOutraLeitura: 2_000 });
+        expect(abrir('CE', '2027-02-01', '2027-09-29')).toMatchObject({ valor: 2_000 });
     });
 });
 
