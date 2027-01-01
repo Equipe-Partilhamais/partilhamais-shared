@@ -6,7 +6,7 @@ const ASSEMBLEIA = 'https://aleselegis.al.se.leg.br/Arquivo/Documents/legislacao
 const LEI_2704 = { norma: 'Lei/SE nº 2.704/1989', url: `${ASSEMBLEIA}/L27041989.html`, fonte: 'OFICIAL' };
 const LEI_7724 = { norma: 'Lei/SE nº 7.724/2013', url: `${ASSEMBLEIA}/L77242013.html`, fonte: 'OFICIAL' };
 exports.SE = {
-    consultadaEm: '2026-12-31',
+    consultadaEm: '2027-01-01',
     aberturaDoInventario: [
         { ...LEI_2704, desde: '2000-01-01', artigo: 'art. 24', regra: (0, regras_1.semPrevisao)('A lei da época não multava o atraso na abertura do inventário.') },
         { ...LEI_7724, desde: '2013-11-11', artigo: 'art. 27, I', regra: (0, regras_1.multaPercentual)({ dias: 60 }, { percentual: 10 }) },
@@ -56,12 +56,14 @@ exports.SE = {
     prazoDePagamento: [
         {
             norma: 'Decreto/SE nº 29.994/2015',
-            url: 'https://iose.se.gov.br/apifront/portal/edicoes/pdf_diario/914/2',
+            url: 'http://legislacaoonline.sefaz.se.gov.br:17501/ITCMD/Decretos/2015/dec29994-15.pdf',
             fonte: 'OFICIAL',
             desde: '2015-05-05',
             artigo: 'art. 23, I',
             texto: 'Antes da escritura; no inventário judicial, 30 dias do trânsito em julgado da sentença que homologa o cálculo ou a partilha amigável, se o juiz não fixar outro prazo.',
         },
     ],
+    // Decreto nº 29.994/2015, art. 20, §§ 1º e 2º, redação do Decreto nº 931/2025.
+    prorrogaSoDentroDoMes: true,
     outrasPenalidades: ['Auto de infração: 50% do imposto, com desconto de até 70% (Lei nº 7.724/2013, arts. 27, II, e 28).'],
 };
