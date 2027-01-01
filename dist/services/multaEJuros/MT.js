@@ -6,7 +6,7 @@ const DIARIO_OFICIAL = 'https://www.iomat.mt.gov.br/portal/edicoes/download';
 const noDiario = (norma, edicao) => ({ norma, url: `${DIARIO_OFICIAL}/${edicao}`, fonte: 'OFICIAL' });
 const LEI_7850 = noDiario('Lei/MT nº 7.850/2002', 13177);
 exports.MT = {
-    consultadaEm: '2026-12-31',
+    consultadaEm: '2027-01-01',
     aberturaDoInventario: [
         { ...noDiario('Lei/MT nº 6.893/1997', 11817), desde: '2000-01-01', artigo: 'art. 8º, II', regra: (0, regras_1.multaPercentual)({ dias: 30 }, { percentual: 15 }) },
         {
@@ -83,12 +83,16 @@ exports.MT = {
         },
     ],
     prazoDePagamento: [
+        { ...LEI_7850, desde: '2003-01-01', artigo: 'art. 21, I', texto: '30 dias da decisão que homologa o cálculo ou do despacho que manda pagar.' },
         {
             ...LEI_7850,
-            desde: '2003-01-01',
-            artigo: 'art. 21, I',
-            texto: '30 dias da decisão que homologa o cálculo ou do despacho que manda pagar; hoje a SEFAZ informa 30 dias da emissão da guia. O limite de 180 dias ' +
-                'da abertura da sucessão, do Decreto nº 2.125/2003, não teve a redação atual conferida.',
+            norma: 'Lei/MT nº 7.850/2002 e Decreto/MT nº 2.125/2003',
+            url: 'https://app1.sefaz.mt.gov.br/Sistema/legislacao/legislacaotribut.nsf/07fa81bed2760c6b84256710004d3940/bba30ab496b6275904256dfd006d480c?OpenDocument=',
+            desde: '2004-01-01',
+            artigo: 'Lei, art. 21, I; Decreto, art. 28, I e § 1º',
+            texto: '30 dias da decisão que homologa o cálculo ou do despacho que manda pagar; sem inventário judicial, a SEFAZ informa 30 dias da emissão da guia. ' +
+                'Nunca depois de 180 dias da abertura da sucessão, salvo prorrogação pelo juiz.',
+            contadoDoObito: { prazo: { dias: 180 }, vencimentoNasVias: [] },
         },
     ],
     outrasPenalidades: [],

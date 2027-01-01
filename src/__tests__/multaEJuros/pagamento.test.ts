@@ -87,6 +87,26 @@ describe('multa de mora pela lei do primeiro dia de atraso', () => {
         expect(pagar('CE', '2027-01-10', depoisDe('2027-01-10', 101)).multaDeMora.valor).toBe(1_500);
     });
 
+    it('TO: a SELIC vale desde 01/05/2023; abril de 2023 ainda segue a regra anterior', () => {
+        const abril = pagar('TO', '2023-04-28', '2023-08-10', { dataObito: '2022-10-01' });
+        // Maio 1,12 + junho 1,07 + julho 1,07 + 1% de agosto; falta abril, que dependia do IGP-DI.
+        expect(abril.jurosDeMora).toMatchObject({ valor: 426, status: 'PARCIAL' });
+        expect(abril.avisos.some(({ mensagem }) => mensagem.includes('até 30/04/2023'))).toBe(true);
+        expect(pagar('TO', '2023-05-02', '2023-08-10', { dataObito: '2022-10-01' }).jurosDeMora).toMatchObject({ valor: 314, status: 'CALCULADO' });
+    });
+
+    it('MT: o pagamento tem teto de 180 dias do óbito, desde 2004, sem virar o vencimento', () => {
+        // 02/01/2025 + 180 dias = 01/07/2025
+        const semVencimento = calcularMultaEJuros({ uf: 'MT', impostoDevido: 10_000, dataObito: '2025-01-02', dataPagamento: '2025-08-01' });
+        expect(semVencimento.vencimento).toMatchObject({ data: null, origem: 'NAO_INFORMADO', limiteLegal: '2025-07-01' });
+        const avisaDoLimite = (dataVencimento: string) =>
+            pagar('MT', dataVencimento, '2025-09-01', { dataObito: '2025-01-02' }).avisos.some(({ codigo }) => codigo === 'DATA_INCONSISTENTE');
+        expect(avisaDoLimite('2025-07-01')).toBe(false);
+        expect(avisaDoLimite('2025-07-02')).toBe(true);
+        const em2003 = calcularMultaEJuros({ uf: 'MT', impostoDevido: 10_000, dataObito: '2003-06-01', dataPagamento: '2004-08-01' });
+        expect(em2003.vencimento.limiteLegal).toBeUndefined();
+    });
+
     it('RR: avisa que a LC nº 387/2026 pode dispensar a multa de mora, e mantém os juros', () => {
         const ressalvas = pagar('RR', '2026-11-10', '2027-01-15').avisos.filter(({ codigo }) => codigo === 'RESSALVA');
         expect(ressalvas).toHaveLength(1);
