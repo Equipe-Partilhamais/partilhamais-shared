@@ -92,6 +92,7 @@ describe('a tabela é a da data do fato gerador', () => {
 
 describe('Ceará', () => {
     const UFIRCE_2026 = 6.29872;
+    const UFIRCE_2027 = 6.60208;
 
     it('até 2026, cada herdeiro deduz 7.000 Ufirces, qualquer que seja o quinhão', () => {
         expect(2 * heranca('CE', 500_000)).toBeCloseTo(55_309.02, 1);
@@ -103,22 +104,23 @@ describe('Ceará', () => {
     });
 
     it('desde 2027 a dedução some de quem chega à faixa de 8%', () => {
-        const comDeducao = heranca('CE', 40_000 * UFIRCE_2026, '2027-05-01');
-        const semDeducao = heranca('CE', 40_001 * UFIRCE_2026, '2027-05-01');
+        const comDeducao = heranca('CE', 40_000 * UFIRCE_2027, '2027-05-01');
+        const semDeducao = heranca('CE', 40_001 * UFIRCE_2027, '2027-05-01');
         // 33.000 Ufirces tributáveis: 200 + 400 + 780 = 1.380. Sem dedução, 40.001: 1.800,08.
-        expect(comDeducao / UFIRCE_2026).toBeCloseTo(1_380, 2);
-        expect(semDeducao / UFIRCE_2026).toBeCloseTo(1_800.08, 2);
+        expect(comDeducao / UFIRCE_2027).toBeCloseTo(1_380, 2);
+        expect(semDeducao / UFIRCE_2027).toBeCloseTo(1_800.08, 2);
     });
 
-    it('Ufirce de 2027 sem ato localizado: o valor sai só como referência', () => {
-        expect(imposto('CE', 1_000_000, '2027-01-10').semUnidadeFiscal).toBe(true);
-        expect(imposto('CE', 1_000_000, '2026-12-31').semUnidadeFiscal).toBe(false);
+    it('o óbito de 2027 é convertido pela Ufirce de 2027', () => {
+        // 1.800 Ufirces nas três primeiras faixas + 8% do que passa de 40.000: 11.883,74 + 58.873,34
+        expect(heranca('CE', 1_000_000, '2027-01-10')).toBeCloseTo(70_757.09, 2);
+        expect(imposto('CE', 1_000_000, '2027-01-10').semUnidadeFiscal).toBe(false);
     });
 
     it('avisa dos 90 dias até 21/03/2027 e, depois, só na faixa em que a lei é ambígua', () => {
         expect(imposto('CE', 1_000_000, '2027-03-21').warningMessage).toContain('regra dos 90 dias');
-        expect(imposto('CE', 1_000_000, '2027-03-22').warningMessage).not.toContain('regra dos 90 dias');
-        expect(imposto('CE', 45_000 * UFIRCE_2026, '2027-03-22').warningMessage).toContain('antes ou depois da dedução');
+        expect(imposto('CE', 1_000_000, '2027-03-22').warningMessage ?? '').not.toContain('regra dos 90 dias');
+        expect(imposto('CE', 45_000 * UFIRCE_2027, '2027-03-22').warningMessage).toContain('antes ou depois da dedução');
     });
 
     it('com um só herdeiro, quinhão e totalidade são o mesmo valor e não há aviso', () => {
