@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.RO = void 0;
+const tabelas_1 = require("../tabelas");
 const regra = {
     metodo: 'SOBRE_O_TOTAL',
     emUnidadeFiscal: true,
@@ -11,6 +12,18 @@ const regra = {
 };
 exports.RO = {
     tabelas: [
+        {
+            desde: '1989-03-01',
+            norma: 'Lei/RO nº 217/1988',
+            url: 'http://ditel.casacivil.ro.gov.br/COTEL/Livros/Files/L217.pdf',
+            fonte: 'OFICIAL',
+            consultadaEm: '2026-12-31',
+            causaMortis: (0, tabelas_1.aliquotaUnica)(0.05, 'art. 25'),
+            doacao: (0, tabelas_1.aliquotaUnica)(0.05, 'art. 25'),
+            dividas: { abate: 'controvertido', fonte: 'Lei/RO nº 217/1988: não manda abater nem proíbe' },
+            emRevisao: 'a Lei nº 217/1988 tem duas regras: o art. 25 fixa 5%, e o art. 9º cobra 50%, 75% ou 100% da alíquota máxima do Senado, ' +
+                'conforme o valor em OTN, índice extinto em 1989. O cálculo usa os 5%; pelo art. 9º, com o teto de 8% da Resolução nº 9/1992, seriam 4%, 6% ou 8%',
+        },
         {
             desde: '2001-01-01',
             norma: 'Lei/RO nº 959/2000',

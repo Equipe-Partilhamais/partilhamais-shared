@@ -7,14 +7,76 @@ const LEI_13974 = {
     fonte: 'OFICIAL',
     consultadaEm: '2026-12-30',
 };
+const LEI_10260 = {
+    ...LEI_13974,
+    url: 'https://www.sefaz.pe.gov.br/Legislacao/Tributaria/Documents/Legislacao/Leis_Tributarias/2000/Lei11920_2000.htm',
+    consultadaEm: '2026-12-31',
+    dividas: { abate: 'controvertido', fonte: 'Lei/PE nº 10.260/1989, art. 5º: não manda abater as dívidas nem proíbe' },
+};
+const DIVIDAS_DE_2010_A_2025 = { abate: true, fonte: 'Lei/PE nº 13.974/2009, art. 5º, § 2º (redação até 31/12/2025)' };
+const regraEmUfir = {
+    metodo: 'SOBRE_O_TOTAL',
+    emUnidadeFiscal: true,
+    faixas: (0, tabelas_1.emFaixas)([10000, 0.04], [50000, 0.06], [Infinity, 0.08]),
+    faixaPor: 'TOTAL',
+    artigos: 'art. 1º e Anexo Único',
+};
+const MOVEIS_ATE_2010 = {
+    texto: 'bens móveis, direitos, títulos e créditos só pagavam o imposto acima de 2.500 UFIR (Lei nº 10.260/1989, art. 1º, III), e o cálculo não os separa dos imóveis. ' +
+        'Havendo móveis até esse valor, o imposto é menor.',
+};
+const MOVEIS_ATE_2015 = {
+    texto: 'bens móveis e direitos de até R$ 5.000,00, valor de 2009 corrigido a cada ano, eram isentos (Lei nº 13.974/2009, art. 3º, I e X), e o cálculo não os separa dos imóveis. ' +
+        'Havendo móveis até esse valor, o imposto é menor.',
+};
+const comRessalva = (regra, ressalva) => ({ ...regra, ressalvas: [ressalva] });
+const METODO_ATE_2025 = 'até 2025 a tabela só indicava uma alíquota por valor de quinhão, sem dizer se ela incide sobre o valor inteiro ou faixa a faixa. ' +
+    'O cálculo aplica sobre o valor inteiro; faixa a faixa, o imposto seria menor.';
+const tabelaDoAnexoUnico = (ano, [isento, primeiro, segundo, terceiro]) => {
+    const causaMortis = {
+        metodo: 'SOBRE_O_TOTAL',
+        faixas: (0, tabelas_1.emFaixas)([primeiro, 0.02], [segundo, 0.04], [terceiro, 0.06], [Infinity, 0.08]),
+        isencao: { limite: isento, medidaPor: 'QUINHAO', efeito: 'SO_ATE_O_LIMITE', artigo: 'art. 3º, I, "b"' },
+        ressalvaDoMetodo: METODO_ATE_2025,
+        artigos: 'Anexo Único',
+    };
+    return {
+        ...LEI_13974,
+        desde: `${ano}-01-01`,
+        norma: 'Lei/PE nº 13.974/2009, redação da Lei nº 15.601/2015',
+        causaMortis,
+        doacao: {
+            ...causaMortis,
+            ressalvas: [
+                {
+                    sobreValorIsento: true,
+                    texto: 'a isenção anual da doação (art. 3º, X) alcança bens móveis e direitos. Se o bem doado for imóvel, pode haver imposto de 2%.',
+                },
+            ],
+        },
+        dividas: DIVIDAS_DE_2010_A_2025,
+    };
+};
+// Limites de 2016 corrigidos pelo IPCA de dezembro a novembro (Lei nº 13.974/2009, art. 21): 6,99%, 2,80%, 4,05%, 3,27%, 4,31%,
+// 10,74%, 5,90% e 4,68%. A SEFAZ/PE publicou os percentuais desde 2019 e, em reais, só os limites de 2023 (o primeiro), 2025 e 2026;
+// a conta chega a eles com diferença de até dois centavos.
+const LIMITES_CORRIGIDOS = [
+    [2017, [53495, 213980, 320970, 427960]],
+    [2018, [54992.86, 219971.44, 329957.16, 439942.88]],
+    [2019, [57220.07, 228880.28, 343320.42, 457760.57]],
+    [2020, [59091.17, 236364.67, 354547, 472729.34]],
+    [2021, [61638, 246551.99, 369827.98, 493103.97]],
+    [2022, [68257.92, 273031.67, 409547.5, 546063.34]],
+    [2023, [72285.13, 289140.55, 433710.81, 578281.08]],
+    [2024, [75668.08, 302672.31, 454008.47, 605344.63]],
+];
 /** 2025: faixas corrigidas pelo IPCA, em reais, publicadas pela SEFAZ-PE. */
 const regraDe2025 = {
     metodo: 'SOBRE_O_TOTAL',
     faixas: (0, tabelas_1.emFaixas)([317412.45, 0.02], [476118.68, 0.04], [634824.91, 0.06], [Infinity, 0.08]),
     // R$ 50.000,00 de 2016 corrigidos pelos mesmos índices; o valor de 2025 não foi achado em ato oficial.
     isencao: { limite: 79353.11, medidaPor: 'QUINHAO', efeito: 'SO_ATE_O_LIMITE', artigo: 'art. 3º, I, "b"' },
-    ressalvaDoMetodo: 'até 2025 a tabela só indicava uma alíquota por valor de quinhão, sem dizer se ela incide sobre o valor inteiro ou faixa a faixa. ' +
-        'O cálculo aplica sobre o valor inteiro; faixa a faixa, o imposto seria menor.',
+    ressalvaDoMetodo: METODO_ATE_2025,
     artigos: 'Anexo Único',
 };
 const regraDesde2026 = ([isento, ...limites], ressalvas = []) => ({
@@ -38,12 +100,51 @@ const NORMA_DESDE_2026 = 'Lei/PE nº 13.974/2009, redação da Lei Complementar 
 exports.PE = {
     tabelas: [
         {
+            ...LEI_10260,
+            desde: '1997-01-01',
+            norma: 'Lei/PE nº 10.260/1989, redação da Lei nº 11.413/1996',
+            url: 'https://www.sefaz.pe.gov.br/Legislacao/Tributaria/Documents/Legislacao/Leis_Tributarias/1996/Lei11413_96.htm',
+            causaMortis: regraEmUfir,
+            doacao: { ...regraEmUfir, faixaPor: 'QUINHAO' },
+            emRevisao: 'até 31/12/2000 a tabela mudava com o parentesco, e o cálculo usa a de pais e filhos (4%, 6% ou 8%). Para os demais, inclusive o cônjuge, a primeira faixa era de 6% e as outras, de 8%. ' +
+                'A faixa da herança é medida pelo total transmitido, como explica o manual da SEFAZ/PE, e os bens móveis de até 2.500 UFIR não pagavam',
+        },
+        {
+            ...LEI_10260,
+            desde: '2001-01-01',
+            norma: 'Lei/PE nº 10.260/1989, com as alíquotas da Lei nº 11.920/2000',
+            causaMortis: comRessalva((0, tabelas_1.aliquotaUnica)(0.05, 'Lei nº 11.920/2000, art. 1º, I'), MOVEIS_ATE_2010),
+            doacao: comRessalva((0, tabelas_1.aliquotaUnica)(0.05, 'Lei nº 11.920/2000, art. 1º, II, "a"'), MOVEIS_ATE_2010),
+        },
+        {
+            ...LEI_10260,
+            desde: '2008-04-01',
+            norma: 'Lei/PE nº 10.260/1989, com as alíquotas das Leis nº 11.920/2000 e nº 13.427/2008',
+            causaMortis: comRessalva((0, tabelas_1.aliquotaUnica)(0.05, 'Lei nº 11.920/2000, art. 1º, I'), MOVEIS_ATE_2010),
+            doacao: comRessalva((0, tabelas_1.aliquotaUnica)(0.02, 'Lei nº 11.920/2000, art. 1º, II, "b"'), MOVEIS_ATE_2010),
+        },
+        {
+            ...LEI_13974,
+            desde: '2010-04-01',
+            norma: 'Lei/PE nº 13.974/2009, redação original',
+            causaMortis: comRessalva((0, tabelas_1.aliquotaUnica)(0.05, 'art. 8º, I'), MOVEIS_ATE_2015),
+            doacao: comRessalva((0, tabelas_1.aliquotaUnica)(0.02, 'art. 8º, II'), MOVEIS_ATE_2015),
+            dividas: DIVIDAS_DE_2010_A_2025,
+        },
+        tabelaDoAnexoUnico(2016, [50000, 200000, 300000, 400000]),
+        ...LIMITES_CORRIGIDOS.map(([ano, limites]) => ({
+            ...tabelaDoAnexoUnico(ano, limites),
+            emRevisao: `os limites das faixas de ${ano} foram calculados com o IPCA, como manda a Lei nº 13.974/2009, art. 21, porque a tabela oficial desse ano em reais não foi localizada. ` +
+                'Confira na SEFAZ/PE se o valor estiver perto de um limite',
+        })),
+        {
             ...LEI_13974,
             desde: '2025-01-01',
             norma: 'Lei/PE nº 13.974/2009, redação da Lei nº 15.601/2015',
             url: 'https://www.sefaz.pe.gov.br/Servicos/ICD/Paginas/Perguntas-e-Respostas.aspx',
             causaMortis: regraDe2025,
             doacao: regraDe2025,
+            dividas: DIVIDAS_DE_2010_A_2025,
         },
         {
             ...LEI_13974,

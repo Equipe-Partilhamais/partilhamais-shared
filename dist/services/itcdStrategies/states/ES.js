@@ -5,6 +5,17 @@ const tabelas_1 = require("../tabelas");
 exports.ES = {
     tabelas: [
         {
+            // Publicada em 27/01/1989; o imposto estadual sobre heranças só passou a valer em 01/03/1989 (ADCT, art. 34).
+            desde: '1989-03-01',
+            norma: 'Lei/ES nº 4.215/1989',
+            url: 'https://www3.al.es.gov.br/Arquivo/Documents/legislacao/html/LEI42151989.html',
+            fonte: 'OFICIAL',
+            consultadaEm: '2026-12-31',
+            causaMortis: (0, tabelas_1.aliquotaUnica)(0.04, 'art. 10, I'),
+            doacao: (0, tabelas_1.aliquotaUnica)(0.04, 'art. 10, II'),
+            dividas: { abate: 'controvertido', fonte: 'Lei/ES nº 4.215/1989, art. 13: não manda abater nem proíbe' },
+        },
+        {
             desde: '2014-01-01',
             norma: 'Lei/ES nº 10.011/2013',
             url: 'https://www3.al.es.gov.br/Arquivo/Documents/legislacao/html/LEI100112013.html',

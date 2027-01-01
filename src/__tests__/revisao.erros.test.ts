@@ -101,17 +101,17 @@ describe('(b) herdeiro de quota responde pelas dívidas na proporção do quinh�
 });
 
 describe('(c) vigência registrada é conferida contra a data do fato gerador', () => {
-    it('BA, óbito em 10/06/2012 (antes de 29/03/2013): cálculo indeterminado, aviso de vigência e trava da minuta', () => {
+    it('BA, óbito em 10/06/1992 (antes de 14/07/1992): cálculo indeterminado, aviso de vigência e trava da minuta', () => {
         const r = calculatePartition(
-            caso({ deceased: { deathDate: '2012-06-10' }, heirs: [filho('f1'), filho('f2'), filho('f3')], assets: [bem('i', 300_000, { state: 'BA' })] })
+            caso({ deceased: { deathDate: '1992-06-10' }, heirs: [filho('f1'), filho('f2'), filho('f3')], assets: [bem('i', 300_000, { state: 'BA' })] })
         );
         const ba = uf(r, 'BA')!;
         expect(ba.calculoIndeterminado).toBe(true);
-        expect(ba.vigenciaDesde).toBe('2013-03-29');
+        expect(ba.vigenciaDesde).toBe('1992-07-14');
         expect(r.itcdIndeterminado).toBe(true);
         const aviso = r.avisos.find(a => a.codigo === 'TABELA_FORA_DA_VIGENCIA')!;
         expect(aviso).toEqual(expect.objectContaining({ gravidade: 'EXIGE_CONFIRMACAO', ufs: ['BA'] }));
-        expect(aviso.mensagem).toContain('29/03/2013');
+        expect(aviso.mensagem).toContain('14/07/1992');
         expect(r.minuta.exigeConfirmacao).toBe(true);
     });
 
@@ -125,12 +125,22 @@ describe('(c) vigência registrada é conferida contra a data do fato gerador', 
     });
 
     it.each([
-        ['AL', '2016-06-10'],
-        ['RS', '2015-08-01'],
-        ['GO', '2013-08-01'],
+        ['AL', '1989-01-10'],
+        ['RS', '1985-08-01'],
+        ['GO', '1985-08-01'],
     ])('%s com óbito em %s, antes da redação registrada: indeterminado', (estado, data) => {
         const r = calculatePartition(caso({ deceased: { deathDate: data }, heirs: [filho('f1')], assets: [bem('i', 500_000, { state: estado })] }));
         expect(uf(r, estado)!.calculoIndeterminado).toBe(true);
+    });
+
+    it.each([
+        ['AL', '2016-06-10'],
+        ['BA', '2012-06-10'],
+        ['RS', '2015-08-01'],
+        ['GO', '2013-08-01'],
+    ])('%s com óbito em %s: a lei da época está registrada e o cálculo sai', (estado, data) => {
+        const r = calculatePartition(caso({ deceased: { deathDate: data }, heirs: [filho('f1')], assets: [bem('i', 500_000, { state: estado })] }));
+        expect(uf(r, estado)!.calculoIndeterminado).toBe(false);
     });
 });
 
