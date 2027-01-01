@@ -146,12 +146,12 @@ describe('criarConferencia: a fronteira que recusa assinatura sem conteúdo', ()
 
     const VALIDA = {
         conferidaPor: 'Dra. Fulana (OAB/SP 123.456)',
-        conferidaEm: '2026-12-30',
+        conferidaEm: '2026-12-31',
         referencia: 'Lei nº 10.705/2000, art. 16, vigente desde 01/01/2001',
     };
 
     it('assinatura anterior à última leitura da lei não vale para a tabela lida depois', () => {
-        ITCD_HOMOLOGACAO.SP.causaMortis = criarConferencia({ ...VALIDA, conferidaEm: '2026-12-29' });
+        ITCD_HOMOLOGACAO.SP.causaMortis = criarConferencia({ ...VALIDA, conferidaEm: '2026-12-30' });
 
         expect(isHomologada('SP', 'CAUSA_MORTIS')).toBe(false);
     });

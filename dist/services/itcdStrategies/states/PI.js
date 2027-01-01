@@ -12,6 +12,21 @@ const DIVIDAS_ATE_2025 = {
     abate: 'controvertido',
     fonte: 'Lei/PI nº 4.261/1989, redação até 21/12/2025: o art. 9º, § 5º, proibia abater dívidas, e o art. 15, § 1º, mandava deduzir as do espólio',
 };
+const DIVIDAS_ATE_2010 = { abate: 'controvertido', fonte: 'Lei/PI nº 4.261/1989, redação até 29/12/2010: não mandava abater nem proibia' };
+const DIVIDAS_ATE_2015 = {
+    abate: 'controvertido',
+    fonte: 'Lei/PI nº 4.261/1989, redação da Lei nº 6.043/2010: o art. 9º, § 5º, proibia abater as dívidas que oneram o bem e nada dizia das demais',
+};
+const regraAte2010 = (0, tabelas_1.aliquotaUnica)(0.04, 'art. 7º');
+const isencaoDoQuinhaoAte = (limite) => ({ limite, emUnidadeFiscal: true, medidaPor: 'QUINHAO', efeito: 'SO_ATE_O_LIMITE', artigo: 'art. 8º, I, "c"' });
+const herancaDaLei6744 = (limiteDaIsencao) => ({
+    metodo: 'FAIXA_A_FAIXA',
+    emUnidadeFiscal: true,
+    faixas: (0, tabelas_1.emFaixas)([20000, 0.02], [500000, 0.04], [Infinity, 0.06]),
+    faixaPor: 'TOTAL',
+    isencao: isencaoDoQuinhaoAte(limiteDaIsencao),
+    artigos: 'art. 15, I e §§ 1º e 2º',
+});
 const doacaoAte2025 = {
     ...(0, tabelas_1.aliquotaUnica)(0.04, 'art. 15, II'),
     isencao: { limite: 1000, emUnidadeFiscal: true, medidaPor: 'QUINHAO', efeito: 'SO_ATE_O_LIMITE', artigo: 'art. 8º, II, "a"' },
@@ -21,16 +36,58 @@ exports.PI = {
     tabelas: [
         {
             ...LEI_4261,
-            desde: '2023-11-17',
+            desde: '1989-03-01',
+            norma: 'Lei/PI nº 4.261/1989, redação original',
+            causaMortis: regraAte2010,
+            doacao: regraAte2010,
+            dividas: DIVIDAS_ATE_2010,
+        },
+        {
+            ...LEI_4261,
+            desde: '2010-12-30',
+            norma: 'Lei/PI nº 4.261/1989, redação da Lei nº 6.043/2010',
+            causaMortis: { ...(0, tabelas_1.aliquotaUnica)(0.04, 'art. 15'), isencao: isencaoDoQuinhaoAte(1000) },
+            doacao: { ...doacaoAte2025, artigos: 'art. 15' },
+            dividas: DIVIDAS_ATE_2015,
+        },
+        {
+            // Publicada em 23/12/2015: a faixa de 2% vale desde logo; a de 6%, só depois da virada do ano e de 90 dias.
+            ...LEI_4261,
+            desde: '2015-12-23',
             norma: 'Lei/PI nº 4.261/1989, redação da Lei nº 6.744/2015',
             causaMortis: {
-                metodo: 'FAIXA_A_FAIXA',
-                emUnidadeFiscal: true,
-                faixas: (0, tabelas_1.emFaixas)([20000, 0.02], [500000, 0.04], [Infinity, 0.06]),
-                faixaPor: 'TOTAL',
-                isencao: { limite: 5000, medidaPor: 'QUINHAO', efeito: 'SO_ATE_O_LIMITE', artigo: 'art. 8º, I, "c"' },
-                artigos: 'art. 15, I e §§ 1º e 2º',
+                ...herancaDaLei6744(1000),
+                faixas: (0, tabelas_1.emFaixas)([20000, 0.02], [Infinity, 0.04]),
+                ressalvas: [
+                    {
+                        acimaDe: 500000,
+                        texto: 'a Lei nº 6.744/2015 criou a alíquota de 6% acima de 500.000 UFR-PI e entrou em vigor na publicação, em 23/12/2015. O cálculo só a aplica ' +
+                            'desde 22/03/2016, pela regra dos 90 dias (Constituição, art. 150, III, "b" e "c"); com ela, o imposto seria maior.',
+                    },
+                    {
+                        comVariosBeneficiarios: true,
+                        acimaDe: 500000,
+                        texto: 'a herança inteira passa de 500.000 UFR-PI, e a faixa é medida por ela. A alíquota de 6% da Lei nº 6.744/2015 só foi aplicada desde 22/03/2016, ' +
+                            'pela regra dos 90 dias.',
+                    },
+                ],
             },
+            doacao: doacaoAte2025,
+            dividas: DIVIDAS_ATE_2025,
+        },
+        {
+            ...LEI_4261,
+            desde: '2016-03-22',
+            norma: 'Lei/PI nº 4.261/1989, redação da Lei nº 6.744/2015',
+            causaMortis: herancaDaLei6744(1000),
+            doacao: doacaoAte2025,
+            dividas: DIVIDAS_ATE_2025,
+        },
+        {
+            ...LEI_4261,
+            desde: '2023-11-17',
+            norma: 'Lei/PI nº 4.261/1989, redação da Lei nº 6.744/2015 e da Lei Complementar nº 289/2023',
+            causaMortis: herancaDaLei6744(5000),
             doacao: doacaoAte2025,
             dividas: DIVIDAS_ATE_2025,
         },
@@ -75,5 +132,7 @@ exports.PI = {
         'UFR-PI da data da avaliação do bem, em vez da data do óbito (art. 8º, § 3º).',
         'Dispensa do imposto de até 50 UFR-PI por contribuinte (art. 40).',
         'Isenções do único imóvel e das verbas trabalhistas (art. 8º, I).',
+        'De 30/12/2010 a 22/12/2015, soma das doações entre as mesmas pessoas em 12 meses (art. 12).',
+        'Até 29/12/2010, não incidência para herdeiro ou donatário pobre, até 60 UFEPI (art. 5º).',
     ],
 };

@@ -32,7 +32,7 @@ describe('séries de unidades fiscais', () => {
         // Dentro do último exercício publicado, não há ressalva de cobertura.
         expect(fiscalUnitsApi.getUnit('RJ', `${ULTIMO_ANO_DA_SERIE_RJ}-03-10`)!.outdated).toBe(false);
         // Antes do primeiro ponto da série também não há valor confiável.
-        expect(fiscalUnitsApi.getUnit('RJ', '2019-01-10')!.outdated).toBe(true);
+        expect(fiscalUnitsApi.getUnit('RJ', '1990-01-10')!.outdated).toBe(true);
         // Sem data não há como afirmar qual competência vale.
         expect(fiscalUnitsApi.getUnit('RJ')!.outdated).toBe(true);
     });
